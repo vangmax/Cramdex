@@ -259,9 +259,12 @@ private fun rememberOnline(): Boolean {
     androidx.compose.runtime.DisposableEffect(Unit) {
         val manager = context.getSystemService(android.net.ConnectivityManager::class.java)
         val callback = object : android.net.ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: android.net.Network) { online = isOnline(context) }
-            override fun onLost(network: android.net.Network) { online = isOnline(context) }
-            override fun onCapabilitiesChanged(network: android.net.Network, caps: android.net.NetworkCapabilities) { online = isOnline(context) }
+            // The callback says what the default network can do. Asking the system again is too early when it is lost.
+            override fun onLost(network: android.net.Network) { online = false }
+            override fun onUnavailable() { online = false }
+            override fun onCapabilitiesChanged(network: android.net.Network, caps: android.net.NetworkCapabilities) {
+                online = caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            }
         }
         runCatching { manager.registerDefaultNetworkCallback(callback) }
         onDispose { runCatching { manager.unregisterNetworkCallback(callback) } }
