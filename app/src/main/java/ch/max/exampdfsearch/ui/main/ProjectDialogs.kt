@@ -27,6 +27,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import ch.max.exampdfsearch.ui.components.AppButton
 import ch.max.exampdfsearch.ui.theme.AppText
@@ -35,7 +36,14 @@ import androidx.compose.runtime.LaunchedEffect
 
 /** Asks for a project name (create and rename). The confirm button is off while the name is empty. */
 @Composable
-fun NameDialog(title: String, initial: String, confirmText: String, onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
+fun NameDialog(
+    title: String,
+    initial: String,
+    confirmText: String,
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit,
+    numeric: Boolean = false,
+) {
     val c = Theme.colors
     var text by rememberSaveable { mutableStateOf(initial) }
     val focus = remember { FocusRequester() }
@@ -52,7 +60,7 @@ fun NameDialog(title: String, initial: String, confirmText: String, onConfirm: (
                 singleLine = true,
                 textStyle = AppText.searchField.copy(color = c.text),
                 cursorBrush = SolidColor(c.text),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done, keyboardType = if (numeric) KeyboardType.Number else KeyboardType.Text),
                 keyboardActions = KeyboardActions(onDone = { if (ok) onConfirm(text) }),
                 modifier = Modifier.fillMaxWidth().focusRequester(focus).height(50.dp)
                     .border(BorderStroke(2.dp, c.accent), RoundedCornerShape(8.dp)).padding(horizontal = 14.dp),

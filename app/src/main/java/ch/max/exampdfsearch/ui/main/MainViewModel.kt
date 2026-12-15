@@ -6,6 +6,9 @@ import androidx.lifecycle.viewModelScope
 import ch.max.exampdfsearch.data.PdfStatus
 import ch.max.exampdfsearch.data.LabelRepository
 import ch.max.exampdfsearch.data.ProjectRepository
+import ch.max.exampdfsearch.data.TabRepository
+import ch.max.exampdfsearch.pdf.PdfSession
+import ch.max.exampdfsearch.pdf.PdfSessions
 import ch.max.exampdfsearch.data.palette
 import ch.max.exampdfsearch.domain.FolderNode
 import ch.max.exampdfsearch.domain.effectiveLabelId
@@ -31,6 +34,8 @@ class MainViewModel(
     private val labelRepo: LabelRepository,
     private val imports: ImportRepository,
     private val importController: ImportController,
+    private val tabRepo: TabRepository,
+    private val sessions: PdfSessions,
 ) : ViewModel() {
 
     private fun <T> Flow<T>.hold(initial: T): StateFlow<T> =
@@ -83,6 +88,40 @@ class MainViewModel(
     val pdfs: StateFlow<List<PdfUi>> = files.map { s ->
         s.pdfs.filter { it.status == PdfStatus.READY }.map { PdfUi(it.id, it.name, it.label) }
     }.hold(emptyList())
+
+    /** Open tabs of the current project, left to right (V2). */
+    val tabs: StateFlow<List<TabUi>> = currentProject.flatMapLatest { p ->
+        if (p == null) flowOf(emptyList())
+        else combine(tabRepo.observe(p.id), files) { tabs, f ->
+            tabs.mapNotNull { t ->
+                f.pdfs.find { it.id == t.pdfId }?.let { pdf -> TabUi(t.id, t.pdfId, pdf.name, pdf.label?.palette, t.page, t.zoom, t.active) }
+            }
+        }
+    }.hold(emptyList())
+
+    /** Opens the PDF in its tab, or switches to the tab if it is open already. [page] is 0-based. */
+    fun openPdf(pdfId: Long, page: Int? = null) {
+        val project = currentProject.value ?: return
+        viewModelScope.launch { tabRepo.open(project.id, pdfId, page) }
+    }
+
+    fun selectTab(tab: TabUi) {
+        val project = currentProject.value ?: return
+        viewModelScope.launch { tabRepo.select(project.id, tab.id) }
+    }
+
+    fun closeTab(tab: TabUi) {
+        viewModelScope.launch {
+            tabRepo.close(tab.id)
+            sessions.close(tab.pdfId)
+        }
+    }
+
+    fun saveView(tabId: Long, page: Int, zoom: Float) { viewModelScope.launch { tabRepo.saveView(tabId, page, zoom) } }
+
+    suspend fun openSession(pdfId: Long): PdfSession? = sessions.get(pdfId)
+
+    override fun onCleared() { sessions.closeAll() }
 
     // Folder shown on "Add or label PDFs".
     private val selectedFolder = MutableStateFlow<Long?>(null)

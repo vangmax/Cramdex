@@ -4,6 +4,9 @@ import android.app.Application
 import ch.max.exampdfsearch.data.AppDatabase
 import ch.max.exampdfsearch.data.LabelRepository
 import ch.max.exampdfsearch.data.ProjectRepository
+import ch.max.exampdfsearch.data.TabRepository
+import ch.max.exampdfsearch.pdf.PdfRendererEngine
+import ch.max.exampdfsearch.pdf.PdfSessions
 import ch.max.exampdfsearch.importer.ImportController
 import ch.max.exampdfsearch.importer.ImportProcessor
 import ch.max.exampdfsearch.importer.ImportRepository
@@ -19,6 +22,8 @@ class ExamPdfApp : Application() {
     val database by lazy { AppDatabase.create(this) }
     val projectRepository by lazy { ProjectRepository(database, filesDir) }
     val labelRepository by lazy { LabelRepository(database) }
+    val tabRepository by lazy { TabRepository(database) }
+    val pdfSessions by lazy { PdfSessions(PdfRendererEngine(), filesDir, tabRepository) }
     val importRepository by lazy { ImportRepository(database, filesDir) }
     val importProcessor by lazy { ImportProcessor(this, database, filesDir) }
     val importController by lazy { ImportController(this, importRepository, SourceScanner(this)) }

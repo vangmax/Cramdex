@@ -49,6 +49,7 @@ fun FilesScreen(
     onAddFolder: () -> Unit,
     onAddFiles: () -> Unit,
     onRenamePdf: (FilePdfUi) -> Unit,
+    onOpenPdf: (FilePdfUi) -> Unit,
     onPdfLabel: (pdfId: Long, labelId: Long?) -> Unit,
     onFolderLabel: (folderId: Long, labelId: Long?) -> Unit,
     onRemovePdf: (Long) -> Unit,
@@ -84,7 +85,7 @@ fun FilesScreen(
                 val rows = state.pdfs.filter { it.folderId == folder.id }
                 TableHeader()
                 LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
-                    items(rows, key = { it.id }) { pdf -> PdfRow(pdf, labels, onRenamePdf, onPdfLabel, onRemovePdf) }
+                    items(rows, key = { it.id }) { pdf -> PdfRow(pdf, labels, onRenamePdf, onOpenPdf, onPdfLabel, onRemovePdf) }
                 }
             }
         }
@@ -166,6 +167,7 @@ private fun PdfRow(
     pdf: FilePdfUi,
     labels: List<LabelUi>,
     onRename: (FilePdfUi) -> Unit,
+    onOpen: (FilePdfUi) -> Unit,
     onLabel: (Long, Long?) -> Unit,
     onRemove: (Long) -> Unit,
 ) {
@@ -174,7 +176,10 @@ private fun PdfRow(
     val edge = own?.palette?.forMode(c.isDark)?.edge
     Column {
         Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(
+                Modifier.weight(1f).clickable(enabled = pdf.status == PdfStatus.READY, role = Role.Button) { onOpen(pdf) },
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 NameBox(pdf.name, pdf.label?.palette)
                 Text(pdf.originalName, style = AppText.note, color = c.soft)
             }

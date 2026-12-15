@@ -1,0 +1,112 @@
+package ch.max.exampdfsearch.ui.viewer
+
+import android.graphics.Bitmap
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.composed
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import ch.max.exampdfsearch.pdf.ViewerMath
+import ch.max.exampdfsearch.ui.theme.Theme
+import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
+
+private val PagePadding = 12.dp
+
+/** Two fingers zoom. One finger is not touched, so it still scrolls. */
+private fun Modifier.pinchZoom(onZoom: (Float) -> Unit): Modifier = composed {
+    val current by rememberUpdatedState(onZoom)
+    pointerInput(Unit) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false)
+            do {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                if (event.changes.size > 1) {
+                    val z = event.calculateZoom()
+                    if (z != 1f) {
+                        current(z)
+                        event.changes.forEach { it.consume() }
+                    }
+                }
+            } while (event.changes.any { it.pressed })
+        }
+    }
+}
+
+/**
+ * All pages under each other (V1). A page is drawn in the background and appears when ready; the picture of the old
+ * zoom is stretched until the sharper one arrives. When the page is wider than the viewer it scrolls sideways.
+ */
+@Composable
+fun PdfPages(state: ViewerState, modifier: Modifier = Modifier) {
+    val c = Theme.colors
+    val density = LocalDensity.current
+    BoxWithConstraints(modifier.background(c.desk).pinchZoom { state.zoomBy(it) }) {
+        val pageWidth = (maxWidth - PagePadding * 2) * state.zoom
+        val contentWidth = maxOf(maxWidth, pageWidth + PagePadding * 2)
+        val pageWidthPx = with(density) { pageWidth.roundToPx() }
+        Box(Modifier.fillMaxHeight().horizontalScroll(rememberScrollState())) {
+            LazyColumn(
+                Modifier.width(contentWidth).fillMaxHeight(),
+                state = state.listState,
+                contentPadding = PaddingValues(PagePadding),
+                verticalArrangement = Arrangement.spacedBy(PagePadding),
+            ) {
+                items(state.pageCount, key = { it }) { page ->
+                    PageItem(state, page, pageWidth, pageWidthPx)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PageItem(state: ViewerState, page: Int, width: androidx.compose.ui.unit.Dp, widthPx: Int) {
+    val session = state.session
+    val density = LocalDensity.current
+    val height = width * session.aspect(page)
+    val renderWidth = ViewerMath.renderWidthPx(widthPx)
+    var bitmap by remember(page, renderWidth) { mutableStateOf<Bitmap?>(session.cached(page, renderWidth)) }
+    // Keeps showing the last picture, stretched, while a sharper one is drawn.
+    var shown by remember(page) { mutableStateOf(bitmap) }
+    if (bitmap != null) shown = bitmap
+    LaunchedEffect(page, renderWidth) {
+        if (bitmap == null) {
+            delay(80) // not for pages that only fly by while scrolling or pinching
+            bitmap = session.bitmap(page, renderWidth)
+        }
+    }
+    Box(Modifier.width(width).height(height).background(Color.White).semantics { contentDescription = "Page ${page + 1}" }) {
+        shown?.let { Image(it.asImageBitmap(), null, Modifier.width(width).height(height), contentScale = ContentScale.FillBounds, filterQuality = FilterQuality.Medium) }
+    }
+}

@@ -57,6 +57,7 @@ fun MainScreen(vm: MainViewModel) {
     val selectedFolderId by vm.selectedFolderId.collectAsStateWithLifecycle()
     val importMessage by vm.importMessage.collectAsStateWithLifecycle()
     val labelMessage by vm.labelMessage.collectAsStateWithLifecycle()
+    val tabs by vm.tabs.collectAsStateWithLifecycle()
 
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> if (uri != null) vm.importFolder(uri) }
     val pickFiles = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> if (uris.isNotEmpty()) vm.importFiles(uris) }
@@ -82,6 +83,7 @@ fun MainScreen(vm: MainViewModel) {
                 onAddFolder = { pickFolder.launch(null) },
                 onAddFiles = { pickFiles.launch(arrayOf("application/pdf")) },
                 onRenamePdf = { dialog = ProjectDialog.RenamePdf(it) },
+                onOpenPdf = { vm.openPdf(it.id); showFiles = false },
                 onEditLabels = { vm.clearLabelMessage(); showLabels = true },
                 onPdfLabel = vm::setPdfLabel, onFolderLabel = vm::setFolderLabel, onRemovePdf = vm::removePdf,
                 modifier = Modifier.weight(1f).windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars)),
@@ -102,12 +104,17 @@ fun MainScreen(vm: MainViewModel) {
                     onNewProject = { dialog = ProjectDialog.New },
                     onRenameProject = { dialog = ProjectDialog.Rename(it) },
                     onDeleteProject = { dialog = ProjectDialog.Delete(it) },
-                    onOpenPdf = { menuOpen = false },
+                    onOpenPdf = { vm.openPdf(it.id); menuOpen = false },
                     onAddOrLabel = { menuOpen = false; showFiles = true },
                 )
             }
             SearchColumn(labels)
             ViewerPane(
+                tabs = tabs,
+                openSession = vm::openSession,
+                onSelectTab = vm::selectTab,
+                onCloseTab = vm::closeTab,
+                onSaveView = vm::saveView,
                 message = if (current == null) "Create a project in the menu to start." else "Choose a PDF in the menu to open it here.",
                 modifier = Modifier.weight(1f),
             )

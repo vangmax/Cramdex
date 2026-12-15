@@ -66,6 +66,14 @@ interface TabDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsert(tab: OpenTabEntity): Long
     @Query("SELECT * FROM open_tabs WHERE projectId = :projectId ORDER BY position") fun observe(projectId: Long): Flow<List<OpenTabEntity>>
     @Query("DELETE FROM open_tabs WHERE id = :id") suspend fun delete(id: Long)
+    @Query("SELECT * FROM open_tabs WHERE projectId = :projectId ORDER BY position") suspend fun getAll(projectId: Long): List<OpenTabEntity>
+    @Query("SELECT * FROM open_tabs WHERE id = :id") suspend fun get(id: Long): OpenTabEntity?
+    @Query("SELECT * FROM open_tabs WHERE pdfId = :pdfId LIMIT 1") suspend fun getByPdf(pdfId: Long): OpenTabEntity?
+    @Query("SELECT COALESCE(MAX(position), -1) FROM open_tabs WHERE projectId = :projectId") suspend fun maxPosition(projectId: Long): Int
+    /** Exactly one tab of the project is active: the given one. */
+    @Query("UPDATE open_tabs SET active = (id = :id) WHERE projectId = :projectId") suspend fun setActive(projectId: Long, id: Long)
+    @Query("UPDATE open_tabs SET page = :page, zoom = :zoom WHERE id = :id") suspend fun saveView(id: Long, page: Int, zoom: Float)
+    @Query("UPDATE open_tabs SET page = :page WHERE id = :id") suspend fun setPage(id: Long, page: Int)
 }
 
 @Dao
