@@ -132,16 +132,16 @@ fun SearchColumn(
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
             Results(state, readingNote, selected, showCount = keyboardOpen, onOpen = { focus.clearFocus(); keyboard?.hide(); onOpen(it) }, modifier = Modifier.weight(1f).fillMaxWidth())
-            if (!keyboardOpen) {
+            // S7: the line is only there with a connection, and not while the keyboard is open. In flight mode it is gone.
+            if (!keyboardOpen && online) {
                 Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
-                // S7: only with a connection and a search word.
-                val canLookUp = online && query.isNotBlank()
+                val canLookUp = query.isNotBlank()
                 Box(
                     Modifier.fillMaxWidth().height(50.dp).alpha(if (canLookUp) 1f else DISABLED_ALPHA)
                         .clickable(enabled = canLookUp, role = Role.Button, onClick = onWikipedia).padding(horizontal = 14.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) {
-                    Text(if (online) "Look up on Wikipedia" else "Look up on Wikipedia (needs WLAN)", style = AppText.body, color = c.accent, maxLines = 1)
+                    Text("Look up on Wikipedia", style = AppText.body, color = c.accent, maxLines = 1)
                 }
             }
         }
