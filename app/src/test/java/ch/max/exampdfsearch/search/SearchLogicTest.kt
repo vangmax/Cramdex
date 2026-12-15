@@ -8,6 +8,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WordsTest {
+    @Test fun placeholderCharactersCountAsEqual() {
+        assertTrue(Words.sameText("a\uFFFEb", "a\uFFFDb"))
+        assertTrue(Words.sameText("abc", "abc"))
+        assertFalse(Words.sameText("abc", "abd"))
+        assertFalse(Words.sameText("abc", "ab"))
+    }
+
     @Test fun splitsIntoLowerCaseWordsAndNumbers() =
         assertEquals(listOf("the", "dft", "of", "x", "n", "n", "2"), Words.split("The DFT of x[n]: N=2"))
 

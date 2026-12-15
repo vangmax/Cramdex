@@ -33,6 +33,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import ch.max.exampdfsearch.pdf.PdfSession
+import ch.max.exampdfsearch.search.NormRect
 import ch.max.exampdfsearch.pdf.ViewerMath
 import ch.max.exampdfsearch.ui.components.AppButton
 import ch.max.exampdfsearch.ui.theme.AppText
@@ -63,6 +64,13 @@ fun ViewerPane(
     onCloseTab: (TabUi) -> Unit,
     onSaveView: (tabId: Long, page: Int, zoom: Float) -> Unit,
     message: String,
+    jump: JumpRequest?,
+    onJumpDone: (nonce: Long) -> Unit,
+    highlightKey: String?,
+    highlights: suspend (pdfId: Long, page: Int) -> List<NormRect>,
+    hits: HitNav,
+    onPreviousHit: () -> Unit,
+    onNextHit: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = Theme.colors
@@ -70,14 +78,14 @@ fun ViewerPane(
     Column(modifier.fillMaxSize().background(c.desk)) {
         TabStrip(tabs, onSelect = onSelectTab, onClose = onCloseTab)
         if (active == null) {
-            ToolRow(state = null, onGoTo = {})
+            ToolRow(state = null, hits = hits, onPreviousHit = onPreviousHit, onNextHit = onNextHit, onGoTo = {})
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Text(message, style = AppText.body, color = c.text, modifier = Modifier.padding(24.dp))
             }
         } else {
             // A new state for every tab, so each one keeps its own page and zoom.
             androidx.compose.runtime.key(active.id) {
-                OpenPdf(active, openSession, onSaveView, Modifier.weight(1f))
+                OpenPdf(active, openSession, onSaveView, jump, onJumpDone, highlightKey, highlights, hits, onPreviousHit, onNextHit, Modifier.weight(1f))
             }
         }
     }
@@ -89,6 +97,13 @@ private fun OpenPdf(
     tab: TabUi,
     openSession: suspend (Long) -> PdfSession?,
     onSaveView: (Long, Int, Float) -> Unit,
+    jump: JumpRequest?,
+    onJumpDone: (Long) -> Unit,
+    highlightKey: String?,
+    highlights: suspend (Long, Int) -> List<NormRect>,
+    hits: HitNav,
+    onPreviousHit: () -> Unit,
+    onNextHit: () -> Unit,
     modifier: Modifier,
 ) {
     val c = Theme.colors
@@ -96,13 +111,13 @@ private fun OpenPdf(
     Column(modifier) {
         when (val l = loaded) {
             Loaded.Loading -> {
-                ToolRow(null) {}
+                ToolRow(null, hits, onPreviousHit, onNextHit) {}
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Text("Opening…", style = AppText.body, color = c.text)
                 }
             }
             Loaded.Failed -> {
-                ToolRow(null) {}
+                ToolRow(null, hits, onPreviousHit, onNextHit) {}
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Text("This PDF cannot be opened.", style = AppText.body, color = c.text, modifier = Modifier.padding(24.dp))
                 }
@@ -117,8 +132,12 @@ private fun OpenPdf(
                     snapshotFlow { state.currentPage to state.zoom }.debounce(500).collect { (p, z) -> save(tab.id, p - 1, z) }
                 }
                 DisposableEffect(state) { onDispose { save(tab.id, state.currentPage - 1, state.zoom) } }
-                ToolRow(state) { state.goToPage(it) }
-                PdfPages(state, Modifier.weight(1f).fillMaxWidth())
+                // A tapped search result asks for its page, also when the PDF is open already (S5).
+                LaunchedEffect(jump, state) {
+                    if (jump != null && jump.pdfId == tab.pdfId) { state.goToPage(jump.page + 1); onJumpDone(jump.nonce) }
+                }
+                ToolRow(state, hits, onPreviousHit, onNextHit) { state.goToPage(it) }
+                PdfPages(state, highlightKey, { page -> highlights(tab.pdfId, page) }, Modifier.weight(1f).fillMaxWidth())
             }
         }
     }
@@ -131,7 +150,7 @@ private sealed interface Loaded {
 }
 
 @Composable
-private fun ToolRow(state: ViewerState?, onGoTo: (Int) -> Unit) {
+private fun ToolRow(state: ViewerState?, hits: HitNav, onPreviousHit: () -> Unit, onNextHit: () -> Unit, onGoTo: (Int) -> Unit) {
     val c = Theme.colors
     var askPage by remember { mutableStateOf(false) }
     Row(
@@ -153,8 +172,8 @@ private fun ToolRow(state: ViewerState?, onGoTo: (Int) -> Unit) {
         // Buttons stay right-aligned when there is room and scroll sideways when the viewer is narrow.
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AppButton("Previous hit", {}, c.text, enabled = false, border = c.line)
-                AppButton("Next hit", {}, c.text, enabled = false, border = c.line)
+                AppButton("Previous hit", onPreviousHit, c.text, enabled = hits.canPrevious, border = c.line)
+                AppButton("Next hit", onNextHit, c.text, enabled = hits.canNext, border = c.line)
                 AppButton("−", { state?.zoomBy(1f / ViewerMath.ZOOM_STEP) }, c.text, enabled = state != null && state.zoom > ViewerMath.MIN_ZOOM, border = c.line, style = AppText.title.copy(fontWeight = null))
                 AppButton("+", { state?.zoomBy(ViewerMath.ZOOM_STEP) }, c.text, enabled = state != null && state.zoom < ViewerMath.MAX_ZOOM, border = c.line, style = AppText.title.copy(fontWeight = null))
                 AppButton("Bookmark", {}, c.text, enabled = false, border = c.line)

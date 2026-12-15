@@ -31,11 +31,41 @@ data class FilePdfUi(
     val pages: Int,
     val status: PdfStatus,
     val statusText: String,
+    /** True when all pages are in the search index. */
+    val searchable: Boolean = false,
 )
 
 data class FilesState(val folders: List<FolderUi> = emptyList(), val pdfs: List<FilePdfUi> = emptyList()) {
-    val readyCount: Int get() = pdfs.count { it.status == PdfStatus.READY }
+    /** PDFs whose pages are all in the search index. */
+    val readyCount: Int get() = pdfs.count { it.status == PdfStatus.READY && it.searchable }
 
     /** Skipped duplicates do not count as PDFs of the project. */
     val totalCount: Int get() = pdfs.count { it.status != PdfStatus.DUPLICATE }
 }
+
+/** One page found by the search, as the result list shows it (S2, S3). [page] is 0-based. */
+data class SearchResultUi(
+    val pdfId: Long,
+    val name: String,
+    val label: LabelUi?,
+    val page: Int,
+    val snippet: List<ch.max.exampdfsearch.search.Words.Piece>,
+    val bySynonym: Boolean,
+    val fromScan: Boolean,
+    val hardToRead: Boolean,
+)
+
+/** What the search column shows. [match] is the index query that found the pages, used to mark the words in the viewer. */
+data class SearchUiState(
+    val query: String = "",
+    val results: List<SearchResultUi> = emptyList(),
+    val corrections: List<Pair<String, String>> = emptyList(),
+    val match: String? = null,
+    val projectId: Long? = null,
+)
+
+/** "Previous hit" and "Next hit" of the viewer go through the result list (V3). */
+data class HitNav(val canPrevious: Boolean = false, val canNext: Boolean = false, val current: Int? = null)
+
+/** Ask the viewer to show a page: the viewer applies it once and then tells the ViewModel ([nonce] identifies the request). */
+data class JumpRequest(val pdfId: Long, val page: Int, val nonce: Long)

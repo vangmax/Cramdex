@@ -1,7 +1,12 @@
 package ch.max.exampdfsearch.ui.viewer
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import ch.max.exampdfsearch.search.NormRect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -68,7 +73,12 @@ private fun Modifier.pinchZoom(onZoom: (Float) -> Unit): Modifier = composed {
  * zoom is stretched until the sharper one arrives. When the page is wider than the viewer it scrolls sideways.
  */
 @Composable
-fun PdfPages(state: ViewerState, modifier: Modifier = Modifier) {
+fun PdfPages(
+    state: ViewerState,
+    highlightKey: String?,
+    highlights: suspend (page: Int) -> List<NormRect>,
+    modifier: Modifier = Modifier,
+) {
     val c = Theme.colors
     val density = LocalDensity.current
     BoxWithConstraints(modifier.background(c.desk).pinchZoom { state.zoomBy(it) }) {
@@ -83,7 +93,7 @@ fun PdfPages(state: ViewerState, modifier: Modifier = Modifier) {
                 verticalArrangement = Arrangement.spacedBy(PagePadding),
             ) {
                 items(state.pageCount, key = { it }) { page ->
-                    PageItem(state, page, pageWidth, pageWidthPx)
+                    PageItem(state, page, pageWidth, pageWidthPx, highlightKey, highlights)
                 }
             }
         }
@@ -91,7 +101,10 @@ fun PdfPages(state: ViewerState, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun PageItem(state: ViewerState, page: Int, width: androidx.compose.ui.unit.Dp, widthPx: Int) {
+private fun PageItem(
+    state: ViewerState, page: Int, width: androidx.compose.ui.unit.Dp, widthPx: Int,
+    highlightKey: String?, highlights: suspend (Int) -> List<NormRect>,
+) {
     val session = state.session
     val density = LocalDensity.current
     val height = width * session.aspect(page)
@@ -106,7 +119,20 @@ private fun PageItem(state: ViewerState, page: Int, width: androidx.compose.ui.u
             bitmap = session.bitmap(page, renderWidth)
         }
     }
+    // The words of the current search, marked like a highlighter (V3).
+    var marks by remember(page, highlightKey) { mutableStateOf<List<NormRect>>(emptyList()) }
+    LaunchedEffect(page, highlightKey) { marks = if (highlightKey == null) emptyList() else highlights(page) }
+    val markColor = Theme.colors.hit
     Box(Modifier.width(width).height(height).background(Color.White).semantics { contentDescription = "Page ${page + 1}" }) {
         shown?.let { Image(it.asImageBitmap(), null, Modifier.width(width).height(height), contentScale = ContentScale.FillBounds, filterQuality = FilterQuality.Medium) }
+        if (marks.isNotEmpty()) Canvas(Modifier.matchParentSize()) {
+            for (r in marks) {
+                val pad = 1.5.dp.toPx()
+                drawRect(
+                    markColor, Offset(r.left * size.width - pad, r.top * size.height - pad),
+                    Size((r.right - r.left) * size.width + 2 * pad, (r.bottom - r.top) * size.height + 2 * pad), blendMode = BlendMode.Multiply,
+                )
+            }
+        }
     }
 }

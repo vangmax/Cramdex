@@ -59,12 +59,25 @@ object DisplayNameMaker {
             .reduce { common, words -> common.apply { retainAll(words) } }
     }
 
-    private fun build(tokens: List<String>, shared: Set<String>, level: Level): String =
-        tokens.asSequence()
-            .filter { level != Level.SHORT || it.lowercase() !in shared }
-            .filter { level == Level.KEEP_VERSION_WORDS || !versionWord.matches(it) }
-            .map { weekWord.matchEntire(it)?.groupValues?.get(1) ?: it }
-            .joinToString(" ")
+    private fun build(tokens: List<String>, shared: Set<String>, level: Level): String {
+        val kept = tokens.withIndex().filter {
+            (level != Level.SHORT || it.value.lowercase() !in shared) && (level == Level.KEEP_VERSION_WORDS || !versionWord.matches(it.value))
+        }
+        var chosen = kept.map { it.value }
+        // Only numbers left ("2022", "05") do not say what the file is: take the words in front of the first number back,
+        // up to the first one with letters ("Exam 2022", "Lecturer 2026 05").
+        if (level == Level.SHORT && kept.isNotEmpty() && chosen.none { w -> w.any { it.isLetter() } }) {
+            var start = kept.first().index
+            while (start > 0) {
+                start--
+                if (tokens[start].any { it.isLetter() } && !versionWord.matches(tokens[start])) break
+            }
+            if (tokens.subList(start, tokens.size).any { w -> w.any { it.isLetter() } }) {
+                chosen = tokens.subList(start, kept.last().index + 1).filter { !versionWord.matches(it) }
+            }
+        }
+        return chosen.joinToString(" ") { weekWord.matchEntire(it)?.groupValues?.get(1) ?: it }
+    }
 
     /** Last resort for names that are still identical: the full name, else "Report (2)", "Report (3)", ... */
     private fun lastResort(base: String, taken: Set<String>): String {

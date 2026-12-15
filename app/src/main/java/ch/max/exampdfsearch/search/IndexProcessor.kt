@@ -45,17 +45,21 @@ class IndexProcessor(
             db.pdfs().setStatus(pdf.id, PdfStatus.DAMAGED, "Could not read the text")
             return@withContext
         }
+        val started = System.nanoTime()
+        var scanned = 0
         doc.use {
             for (page in pdf.indexedPages until doc.pageCount) {
                 currentCoroutineContext().ensureActive()
-                readPage(store, pdf.id, doc, page)
+                if (readPage(store, pdf.id, doc, page)) scanned++
                 db.pdfs().setIndexedPages(pdf.id, page + 1)
             }
         }
         db.pdfs().setIndexDone(pdf.id)
+        android.util.Log.i("Index", "${pdf.displayName}: ${doc.pageCount - pdf.indexedPages} pages, $scanned read by OCR, ${(System.nanoTime() - started) / 1_000_000} ms")
     }
 
-    private fun readPage(store: IndexStore, pdfId: Long, doc: PdfDocument, page: Int) {
+    /** Reads one page into the index. Returns true if the page was read with OCR. */
+    private fun readPage(store: IndexStore, pdfId: Long, doc: PdfDocument, page: Int): Boolean {
         val text = runCatching { doc.pageText(page)?.text }.getOrNull().orEmpty()
         val reader = ocr
         if (reader != null && Words.letterCount(text) < RankingConfig.OCR_BELOW_LETTERS) {
@@ -63,10 +67,11 @@ class IndexProcessor(
             if (recognised != null && Words.letterCount(recognised.text) > Words.letterCount(text)) {
                 val hard = recognised.confidence < RankingConfig.HARD_TO_READ_BELOW
                 store.addPage(pdfId, page, recognised.text, PageSource.OCR, hard, recognised.words)
-                return
+                return true
             }
         }
         store.addPage(pdfId, page, text)
+        return false
     }
 
     private fun recognise(doc: PdfDocument, page: Int, ocr: OcrEngine) = run {

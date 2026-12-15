@@ -43,4 +43,14 @@ object Words {
         }
         return plain.toString() to ranges
     }
+
+    /** Characters the PDF gives for glyphs it cannot name. The index database changes them (U+FFFE becomes U+FFFD). */
+    private fun isPlaceholder(c: Char) = c.code >= 0xFFFD || Character.isSurrogate(c)
+
+    /**
+     * True if a page text from the PDF and the text read back from the index are the same text. Placeholder characters
+     * count as equal, so the character boxes of the PDF still fit the indexed text.
+     */
+    fun sameText(pdf: String, indexed: String): Boolean =
+        pdf.length == indexed.length && pdf.indices.all { pdf[it] == indexed[it] || (isPlaceholder(pdf[it]) && isPlaceholder(indexed[it])) }
 }

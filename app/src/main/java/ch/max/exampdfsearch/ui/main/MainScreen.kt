@@ -17,6 +17,10 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,6 +62,25 @@ fun MainScreen(vm: MainViewModel) {
     val importMessage by vm.importMessage.collectAsStateWithLifecycle()
     val labelMessage by vm.labelMessage.collectAsStateWithLifecycle()
     val tabs by vm.tabs.collectAsStateWithLifecycle()
+    val searchState by vm.searchState.collectAsStateWithLifecycle()
+    val query by vm.query.collectAsStateWithLifecycle()
+    val engine by vm.engine.collectAsStateWithLifecycle()
+    val filter by vm.filter.collectAsStateWithLifecycle()
+    val readingNote by vm.readingNote.collectAsStateWithLifecycle()
+    val hitNav by vm.hitNav.collectAsStateWithLifecycle()
+    val jump by vm.jump.collectAsStateWithLifecycle()
+    val synonymText by vm.synonymText.collectAsStateWithLifecycle()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    var showSynonyms by rememberSaveable { mutableStateOf(false) }
+    var importedSynonyms by remember { mutableStateOf<String?>(null) }
+    var exportText by remember { mutableStateOf("") }
+    val importFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch { importedSynonyms = withContext(Dispatchers.IO) { runCatching { context.contentResolver.openInputStream(uri)?.bufferedReader()?.readText() }.getOrNull() } }
+    }
+    val exportFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        if (uri != null) scope.launch { withContext(Dispatchers.IO) { runCatching { context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(exportText) } } } }
+    }
 
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> if (uri != null) vm.importFolder(uri) }
     val pickFiles = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> if (uris.isNotEmpty()) vm.importFiles(uris) }
@@ -108,17 +131,35 @@ fun MainScreen(vm: MainViewModel) {
                     onAddOrLabel = { menuOpen = false; showFiles = true },
                 )
             }
-            SearchColumn(labels)
+            SearchColumn(
+                labels = labels, state = searchState, query = query, engine = engine, filter = filter, readingNote = readingNote,
+                selected = hitNav.current,
+                onQuery = vm::setQuery, onEngine = vm::setEngine, onFilter = vm::setFilter, onOpen = vm::openResult,
+                onSynonyms = { showSynonyms = true },
+            )
             ViewerPane(
                 tabs = tabs,
                 openSession = vm::openSession,
                 onSelectTab = vm::selectTab,
                 onCloseTab = vm::closeTab,
                 onSaveView = vm::saveView,
-                message = if (current == null) "Create a project in the menu to start." else "Choose a PDF in the menu to open it here.",
+                message = if (current == null) "Create a project in the menu to start." else "Tap a search result, or choose a PDF in the menu, to open it here.",
+                jump = jump, onJumpDone = vm::consumeJump,
+                highlightKey = searchState.match, highlights = vm::highlights,
+                hits = hitNav, onPreviousHit = vm::previousHit, onNextHit = vm::nextHit,
                 modifier = Modifier.weight(1f),
             )
         }
+    }
+
+    if (showSynonyms) {
+        SynonymDialog(
+            initialText = synonymText, imported = importedSynonyms, onImportConsumed = { importedSynonyms = null },
+            onImportClick = { importFile.launch(arrayOf("text/*")) },
+            onExport = { exportText = it; exportFile.launch("synonyms.txt") },
+            loadSuggestions = vm::abbreviationSuggestions,
+            onSave = vm::saveSynonyms, onDismiss = { showSynonyms = false },
+        )
     }
 
     if (showLabels && showFiles) {
@@ -131,6 +172,7 @@ fun MainScreen(vm: MainViewModel) {
             onAdd = { dialog = ProjectDialog.AddLabel },
             onRename = { dialog = ProjectDialog.RenameLabel(it) },
             onRecolour = { label, preset -> vm.recolourLabel(label.id, preset) },
+            onMove = { label, delta -> vm.moveLabel(label.id, delta) },
             onDelete = { label ->
                 val n = usage[label.id] ?: 0
                 if (n == 0) vm.deleteLabel(label.id) else dialog = ProjectDialog.DeleteLabel(label, n)

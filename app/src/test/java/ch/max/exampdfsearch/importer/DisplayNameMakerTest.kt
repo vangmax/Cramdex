@@ -119,3 +119,23 @@ class DisplayNameMakerTest {
         assertEquals(listOf("04 Filter Formulas"), names)
     }
 }
+
+class DisplayNameOnlyNumbersTest {
+    @Test fun yearOfAnExamKeepsTheWordInFrontOfIt() {
+        val names = DisplayNameMaker.make(listOf("SP_Exam_2022_Solutions.pdf", "SP_Exam_2023_Solutions.pdf", "SP_Exam_2024_Solutions.pdf"))
+        org.junit.Assert.assertEquals(listOf("Exam 2022", "Exam 2023", "Exam 2024"), names)
+    }
+
+    @Test fun numberedSlidesKeepTheNameOfTheLecturer() {
+        val names = DisplayNameMaker.make(listOf("Course_Slides_Lecturer_2026_01.pdf", "Course_Slides_Lecturer_2026_02.pdf", "Course_Slides_Lecturer_2026_05.pdf"))
+        org.junit.Assert.assertEquals(listOf("Lecturer 2026 01", "Lecturer 2026 02", "Lecturer 2026 05"), names)
+    }
+
+    @Test fun nameWithLettersIsNotChanged() {
+        val names = DisplayNameMaker.make(listOf("SP_W01_Intro.pdf", "SP_W02_Fourier.pdf", "SP_W03_Sampling.pdf"))
+        org.junit.Assert.assertEquals(listOf("01 Intro", "02 Fourier", "03 Sampling"), names)
+    }
+
+    @Test fun aFileThatIsOnlyANumberStaysANumber() =
+        org.junit.Assert.assertEquals(listOf("2022"), DisplayNameMaker.make(listOf("2022.pdf")))
+}

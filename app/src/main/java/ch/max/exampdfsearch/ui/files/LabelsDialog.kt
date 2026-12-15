@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,6 +56,7 @@ fun LabelsDialog(
     onRename: (LabelUi) -> Unit,
     onRecolour: (LabelUi, LabelPreset) -> Unit,
     onDelete: (LabelUi) -> Unit,
+    onMove: (LabelUi, Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val c = Theme.colors
@@ -67,12 +68,12 @@ fun LabelsDialog(
         ) {
             Text("Edit labels", style = AppText.title, color = c.text)
             Text(
-                "The order here is the ranking order. Folders and PDFs with a deleted label show \"No label yet\".",
+                "The order here is the ranking order: higher labels get a small bonus in the search. Folders and PDFs with a deleted label show \"No label yet\".",
                 style = AppText.small, color = c.soft,
             )
             if (message != null) Text(message, style = AppText.small, color = c.text)
             LazyColumn(Modifier.weight(1f, fill = false)) {
-                items(labels, key = { it.id }) { label ->
+                itemsIndexed(labels, key = { _, l -> l.id }) { index, label ->
                     Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -83,6 +84,8 @@ fun LabelsDialog(
                                     style = AppText.note, color = c.soft, modifier = Modifier.padding(start = 13.dp),
                                 )
                             }
+                            AppButton("Up", { onMove(label, -1) }, c.text, enabled = index > 0, border = c.line, style = AppText.note, minWidth = 44.dp, horizontalPadding = 8.dp)
+                            AppButton("Down", { onMove(label, 1) }, c.text, enabled = index < labels.lastIndex, border = c.line, style = AppText.note, minWidth = 44.dp, horizontalPadding = 8.dp)
                             AppButton("Rename", { onRename(label) }, c.text, border = c.line, style = AppText.note)
                             AppButton(
                                 "Colour", { colourFor = if (colourFor == label.id) null else label.id }, c.text,

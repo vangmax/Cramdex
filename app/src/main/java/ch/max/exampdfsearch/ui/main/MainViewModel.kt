@@ -14,7 +14,26 @@ import ch.max.exampdfsearch.domain.FolderNode
 import ch.max.exampdfsearch.domain.effectiveLabelId
 import ch.max.exampdfsearch.importer.ImportController
 import ch.max.exampdfsearch.importer.ImportRepository
+import ch.max.exampdfsearch.search.AbbreviationFinder
+import ch.max.exampdfsearch.search.AbbreviationSuggestion
+import ch.max.exampdfsearch.search.HighlightRects
+import ch.max.exampdfsearch.search.IndexStores
+import ch.max.exampdfsearch.search.NormRect
+import ch.max.exampdfsearch.search.PageSource
+import ch.max.exampdfsearch.search.Ranker
+import ch.max.exampdfsearch.search.RankingConfig
+import ch.max.exampdfsearch.search.SearchEngine
+import ch.max.exampdfsearch.search.SearchService
+import ch.max.exampdfsearch.search.SynonymList
+import ch.max.exampdfsearch.search.SynonymRepository
+import ch.max.exampdfsearch.search.Words
 import ch.max.exampdfsearch.ui.theme.LabelPreset
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.withContext
 import ch.max.exampdfsearch.ui.theme.LabelPresets
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -28,7 +47,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalCoroutinesApi::class)
+@OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 class MainViewModel(
     private val repo: ProjectRepository,
     private val labelRepo: LabelRepository,
@@ -36,6 +55,9 @@ class MainViewModel(
     private val importController: ImportController,
     private val tabRepo: TabRepository,
     private val sessions: PdfSessions,
+    private val searchService: SearchService,
+    private val synonymRepo: SynonymRepository,
+    private val indexes: IndexStores,
 ) : ViewModel() {
 
     private fun <T> Flow<T>.hold(initial: T): StateFlow<T> =
@@ -77,7 +99,8 @@ class MainViewModel(
                     FilePdfUi(
                         id = pdf.id, folderId = pdf.folderId, name = pdf.displayName, originalName = pdf.originalName,
                         ownLabelId = pdf.labelId, label = byId[effectiveLabelId(pdf.labelId, pdf.folderId, nodes)],
-                        pages = pdf.pageCount, status = pdf.status, statusText = statusText(pdf.status, pdf.statusDetail),
+                        pages = pdf.pageCount, status = pdf.status, searchable = pdf.indexDone,
+                        statusText = statusText(pdf.status, pdf.statusDetail, pdf.indexDone, pdf.indexedPages, pdf.pageCount),
                     )
                 },
             )
@@ -123,6 +146,148 @@ class MainViewModel(
 
     override fun onCleared() { sessions.closeAll() }
 
+    // ---------------------------------------------------------------- Search (phase 2)
+
+    val query = MutableStateFlow("")
+    val engine = MutableStateFlow(SearchEngine.SYNONYM_SEARCH)
+    private val filterLabelId = MutableStateFlow<Long?>(null)
+
+    /** The label filter (S4); null = "All". A deleted label counts as "All". */
+    val filter: StateFlow<Long?> = combine(filterLabelId, labels) { id, l -> id?.takeIf { x -> l.any { it.id == x } } }.hold(null)
+
+    fun setQuery(text: String) { query.value = text }
+    fun setEngine(e: SearchEngine) { engine.value = e }
+    fun setFilter(labelId: Long?) { filterLabelId.value = labelId }
+
+    private val synonymRefresh = MutableStateFlow(0)
+
+    /** The synonym list of the current project as text, one group per line (Y1). */
+    val synonymText: StateFlow<String> = combine(currentProject, synonymRefresh) { p, _ -> p }
+        .map { p -> if (p == null) "" else withContext(Dispatchers.IO) { synonymRepo.load(p.id) } }
+        .hold("")
+
+    fun saveSynonyms(text: String) {
+        val project = currentProject.value ?: return
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { synonymRepo.save(project.id, text) }
+            synonymRefresh.value++
+        }
+    }
+
+    /** Adds the groups of an imported file (Y2) to the list. Lines that are already there are not added twice. */
+    fun importSynonyms(text: String) {
+        val have = synonymText.value.lines().map { it.trim() }.toSet()
+        val added = text.lines().map { it.trim() }.filter { it.isNotEmpty() && it !in have }
+        if (added.isNotEmpty()) saveSynonyms((synonymText.value.trim() + "\n" + added.joinToString("\n")).trim())
+    }
+
+    /** Abbreviations found in the PDFs that the list does not have yet (Y3). The owner accepts them one by one. */
+    suspend fun abbreviationSuggestions(): List<AbbreviationSuggestion> {
+        val project = currentProject.value ?: return emptyList()
+        return withContext(Dispatchers.Default) {
+            AbbreviationFinder.suggest(indexes.get(project.id).allTexts().asSequence(), SynonymList.parse(synonymText.value))
+        }
+    }
+
+    private val lineBreaks = Regex("\\s+")
+
+    private data class PdfCtx(val name: String, val label: LabelUi?, val labelPosition: Int?)
+    private data class SearchInput(val project: ProjectUi?, val text: String, val engine: SearchEngine, val filter: Long?)
+    private data class SearchEnv(val synonyms: SynonymList, val pdfs: Map<Long, PdfCtx>, val indexVersion: Int)
+
+    /** Name, label and label position of every PDF that can be opened. Only changes when one of these changes. */
+    private val searchContext: Flow<Map<Long, PdfCtx>> = combine(files, labels) { f, l ->
+        val position = l.mapIndexed { i, x -> x.id to i }.toMap()
+        f.pdfs.filter { it.status == PdfStatus.READY }.associate { it.id to PdfCtx(it.name, it.label, it.label?.let { x -> position[x.id] }) }
+    }.distinctUntilChanged()
+
+    /** Changes when pages are added to the index, so results grow while PDFs are still being read. */
+    private val indexVersion: Flow<Int> = currentProject.flatMapLatest { p -> if (p == null) flowOf(0) else indexes.get(p.id).version }
+
+    private val typedQuery: Flow<String> = query.debounce { if (it.isBlank()) 0L else RankingConfig.TYPING_PAUSE_MS }.distinctUntilChanged()
+
+    val searchState: StateFlow<SearchUiState> = combine(
+        combine(currentProject, typedQuery, engine, filter) { p, q, e, f -> SearchInput(p, q, e, f) },
+        combine(synonymText.map { SynonymList.parse(it) }, searchContext, indexVersion) { s, c, v -> SearchEnv(s, c, v) },
+    ) { input, env -> input to env }
+        .mapLatest { (input, env) -> runSearch(input, env) }
+        .hold(SearchUiState())
+
+    private suspend fun runSearch(input: SearchInput, env: SearchEnv): SearchUiState = withContext(Dispatchers.Default) {
+        val project = input.project
+        if (project == null || input.text.isBlank()) return@withContext SearchUiState(query = input.text)
+        val started = System.nanoTime()
+        val allowed = input.filter?.let { id -> env.pdfs.filterValues { it.label?.id == id }.keys }
+        val outcome = searchService.search(project.id, input.text, input.engine, env.synonyms, allowed)
+        val store = indexes.get(project.id)
+        val ranked = Ranker.rank(outcome.hits) { env.pdfs[it]?.labelPosition }
+            .filter { it.hit.pdfId in env.pdfs }.take(RankingConfig.MAX_RESULTS)
+        android.util.Log.i("Search", "\"${input.text}\" (engine ${input.engine.number}): ${ranked.size} hits in ${(System.nanoTime() - started) / 1_000_000} ms")
+        SearchUiState(
+            query = input.text,
+            results = ranked.map { r ->
+                val ctx = env.pdfs.getValue(r.hit.pdfId)
+                val info = store.pageInfo(r.hit.pdfId, r.hit.page)
+                SearchResultUi(
+                    pdfId = r.hit.pdfId, name = ctx.name, label = ctx.label, page = r.hit.page, snippet = Words.pieces(r.hit.snippet).map { it.copy(text = it.text.replace(lineBreaks, " ")) },
+                    bySynonym = r.hit.bySynonym, fromScan = info?.source == PageSource.OCR, hardToRead = info?.hardToRead == true,
+                )
+            },
+            corrections = outcome.corrections, match = outcome.match, projectId = project.id,
+        )
+    }
+
+    /** "Reading PDFs: 12 of 53 ready", or null when everything is in the index. */
+    val readingNote: StateFlow<String?> = files.map { f ->
+        val readable = f.pdfs.count { it.status == PdfStatus.READY }
+        val done = f.readyCount
+        val waiting = f.pdfs.count { it.status == PdfStatus.QUEUED || it.status == PdfStatus.COPYING }
+        if (readable == done && waiting == 0) null else "Reading PDFs: $done of ${readable + waiting} ready. More pages are found while this goes on."
+    }.distinctUntilChanged().hold(null)
+
+    // Open a result and walk through the results (S5, V3).
+
+    private val currentHit = MutableStateFlow<Pair<Long, Int>?>(null)
+    val jump = MutableStateFlow<JumpRequest?>(null)
+    private var jumpCounter = 0L
+
+    /** Index of the open result in the result list, and what "Previous hit" and "Next hit" can do. */
+    val hitNav: StateFlow<HitNav> = combine(searchState, currentHit) { s, hit ->
+        val i = hit?.let { (pdf, page) -> s.results.indexOfFirst { it.pdfId == pdf && it.page == page } }?.takeIf { it >= 0 }
+        HitNav(canPrevious = i != null && i > 0, canNext = s.results.isNotEmpty() && (i == null || i < s.results.lastIndex), current = i)
+    }.hold(HitNav())
+
+    fun openResult(index: Int) {
+        val r = searchState.value.results.getOrNull(index) ?: return
+        currentHit.value = r.pdfId to r.page
+        openPdf(r.pdfId, r.page)
+        jump.value = JumpRequest(r.pdfId, r.page, ++jumpCounter)
+    }
+
+    fun nextHit() { val n = hitNav.value; openResult(if (n.current == null) 0 else n.current + 1) }
+    fun previousHit() { hitNav.value.current?.let { openResult(it - 1) } }
+    fun consumeJump(nonce: Long) { if (jump.value?.nonce == nonce) jump.value = null }
+
+    /**
+     * Rectangles to mark on a page for the words of the current search (V3). The index says which characters of the page
+     * text match; the boxes of those characters come from the PDF (or from the stored OCR words for scanned pages).
+     */
+    suspend fun highlights(pdfId: Long, page: Int): List<NormRect> = withContext(Dispatchers.Default) {
+        val state = searchState.value
+        val match = state.match ?: return@withContext emptyList()
+        val store = indexes.get(state.projectId ?: return@withContext emptyList())
+        val (plain, ranges) = Words.matchRanges(store.highlighted(pdfId, page, match) ?: return@withContext emptyList())
+        if (ranges.isEmpty()) return@withContext emptyList()
+        if (store.pageInfo(pdfId, page)?.source == PageSource.OCR) {
+            val words = store.ocrWords(pdfId, page)
+            ranges.flatMap { r -> words.filter { it.start <= r.last && it.end > r.first }.map { it.rect } }
+        } else {
+            val text = sessions.get(pdfId)?.pageText(page) ?: return@withContext emptyList()
+            if (!Words.sameText(text.text, plain)) emptyList()
+            else HighlightRects.merge(text.boxes.map { NormRect(it.left, it.top, it.right, it.bottom) }, ranges)
+        }
+    }
+
     // Folder shown on "Add or label PDFs".
     private val selectedFolder = MutableStateFlow<Long?>(null)
     val selectedFolderId: StateFlow<Long?> = combine(selectedFolder, files) { id, f ->
@@ -134,7 +299,7 @@ class MainViewModel(
 
     fun createProject(name: String) { viewModelScope.launch { repo.createProject(name) } }
     fun renameProject(id: Long, name: String) { viewModelScope.launch { repo.renameProject(id, name) } }
-    fun selectProject(id: Long) { importMessage.value = null; viewModelScope.launch { repo.selectProject(id) } }
+    fun selectProject(id: Long) { importMessage.value = null; filterLabelId.value = null; viewModelScope.launch { repo.selectProject(id) } }
     fun deleteProject(id: Long) { viewModelScope.launch { repo.deleteProject(id) } }
 
     fun selectFolder(id: Long) { selectedFolder.value = id }
@@ -168,6 +333,7 @@ class MainViewModel(
         viewModelScope.launch { labelMessage.value = if (labelRepo.rename(id, name)) null else NAME_PROBLEM }
     }
 
+    fun moveLabel(id: Long, delta: Int) { viewModelScope.launch { labelRepo.move(id, delta) } }
     fun recolourLabel(id: Long, preset: LabelPreset) { viewModelScope.launch { labelRepo.recolour(id, preset.palette) } }
     fun deleteLabel(id: Long) { viewModelScope.launch { labelRepo.delete(id) } }
     fun clearLabelMessage() { labelMessage.value = null }
@@ -177,10 +343,14 @@ class MainViewModel(
     fun setFolderLabel(id: Long, labelId: Long?) { viewModelScope.launch { imports.setFolderLabel(id, labelId) } }
     fun removePdf(id: Long) { viewModelScope.launch { imports.removePdf(id) } }
 
-    private fun statusText(status: PdfStatus, detail: String?) = when (status) {
+    private fun statusText(status: PdfStatus, detail: String?, indexDone: Boolean, indexedPages: Int, pages: Int) = when (status) {
         PdfStatus.QUEUED -> "Waiting"
         PdfStatus.COPYING -> "Copying…"
-        PdfStatus.READY -> "Ready"
+        PdfStatus.READY -> when {
+            indexDone -> "Ready"
+            indexedPages == 0 -> "Waiting to be read"
+            else -> "Reading page ${(indexedPages + 1).coerceAtMost(pages)} of $pages"
+        }
         PdfStatus.DAMAGED -> "Cannot open: ${detail?.lowercase() ?: "damaged file"}"
         PdfStatus.PASSWORD_PROTECTED -> "Cannot open: password protected"
         PdfStatus.DUPLICATE -> "Skipped. ${detail ?: "Already in this project"}"

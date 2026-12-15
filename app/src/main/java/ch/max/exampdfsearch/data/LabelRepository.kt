@@ -38,4 +38,18 @@ class LabelRepository(private val db: AppDatabase) {
         db.labels().delete(id)
         db.labels().getAll(label.projectId).forEachIndexed { i, l -> if (l.position != i) db.labels().setPosition(l.id, i) }
     }
+
+    /**
+     * Moves a label one place up ([delta] = -1) or down (+1). The order is the ranking order (bonus by position), so
+     * the search shows the new order at once. Does nothing at the ends.
+     */
+    suspend fun move(id: Long, delta: Int) = db.withTransaction {
+        val label = db.labels().get(id) ?: return@withTransaction
+        val all = db.labels().getAll(label.projectId).toMutableList()
+        val from = all.indexOfFirst { it.id == id }
+        val to = from + delta
+        if (from < 0 || to !in all.indices) return@withTransaction
+        all.add(to, all.removeAt(from))
+        all.forEachIndexed { i, l -> if (l.position != i) db.labels().setPosition(l.id, i) }
+    }
 }
