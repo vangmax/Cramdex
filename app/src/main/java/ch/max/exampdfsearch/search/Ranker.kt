@@ -41,7 +41,8 @@ object Ranker {
     /**
      * Engines 3 and 4. Mixes the keyword hits with the pages found by meaning (REQUIREMENTS, Ranking):
      * `relevance = 0.5 * keyword + 0.5 * meaning`, a synonym hit counts 0.8 in its keyword part, then the label bonus.
-     * Both scores are scaled to 0 to 1 for this search. The meaning score is 0 at [RankingConfig.MEANING_FLOOR] and 1 at the best cosine.
+     * Both scores are scaled to 0 to 1 for this search. The meaning score is 1 for the best page and falls to 0 at
+     * [RankingConfig.MEANING_RANGE] below it. If even the best page is below [RankingConfig.MEANING_MIN_BEST], nothing is related.
      * [meaningSnippet] gives the text to show for a page that has no keyword hit.
      */
     fun rankMixed(
@@ -52,8 +53,8 @@ object Ranker {
     ): List<RankedHit> {
         val bestKeyword = keyword.maxOfOrNull { it.score } ?: 0.0
         val bestCosine = meaning.maxOfOrNull { it.score } ?: 0.0
-        val span = bestCosine - RankingConfig.MEANING_FLOOR
-        fun meaningScore(h: MeaningHit): Double = if (span <= 0.0) 0.0 else ((h.score - RankingConfig.MEANING_FLOOR) / span).coerceIn(0.0, 1.0)
+        val related = bestCosine >= RankingConfig.MEANING_MIN_BEST
+        fun meaningScore(h: MeaningHit): Double = if (!related) 0.0 else (1.0 - (bestCosine - h.score) / RankingConfig.MEANING_RANGE).coerceIn(0.0, 1.0)
         val meaningByPage = meaning.associateBy { it.pdfId to it.page }
         val keywordByPage = keyword.associateBy { it.pdfId to it.page }
 

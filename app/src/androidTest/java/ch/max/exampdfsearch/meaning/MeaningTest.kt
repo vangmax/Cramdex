@@ -19,6 +19,8 @@ import java.io.File
 class FakeEmbedder : TextEmbedder {
     var calls = 0
     var failNext = false
+    /** A passage with this word fails every time, like a text the real model cannot read. */
+    var poison: String? = null
     private val concepts = listOf(
         setOf("aliasing", "foldover", "folding", "alias"),
         setOf("filter", "lowpass", "passband", "attenuation"),
@@ -37,6 +39,7 @@ class FakeEmbedder : TextEmbedder {
 
     override fun embedDocuments(texts: List<String>): List<FloatArray> {
         if (failNext) { failNext = false; throw IllegalStateException("boom") }
+        if (poison != null && texts.any { poison!! in it }) throw IllegalStateException("cannot read")
         calls++
         return texts.map { embed(it.removePrefix(MeaningModel.DOCUMENT_PREFIX)) }
     }
@@ -201,13 +204,24 @@ class MeaningTest {
         assertEquals(1, stores.get(1).pagesWithoutVectors(5).size)
     }
 
-    @Test fun aFailingModelIsReportedAndCanBeTriedAgain() = runBlocking {
+    @Test fun aFailingBatchIsTriedPassageByPassage() = runBlocking {
         val svc = fakeInstalledService()
-        pages("aliasing happens here today")
-        embedder.failNext = true
-        try { MeaningIndexer(stores, svc, progress).run(1); fail() } catch (e: IllegalStateException) { }
-        assertEquals(1, stores.get(1).pagesWithoutVectors(5).size) // still open
-        assertEquals(1, MeaningIndexer(stores, svc, progress).run(1))
+        pages("aliasing happens here today", "filter attenuates here today")
+        embedder.failNext = true // only the batch fails, the single passages work
+        assertEquals(2, MeaningIndexer(stores, svc, progress).run(1))
+        assertEquals(2, stores.get(1).vectorMatrix().size)
+        assertEquals(0, stores.get(1).pagesWithoutVectors(5).size)
+    }
+
+    @Test fun aPassageTheModelCannotReadDoesNotStopTheOthers() = runBlocking {
+        val svc = fakeInstalledService()
+        embedder.poison = "POISON"
+        pages("aliasing happens here today", "filter POISON broken text here today", "noise and interference today")
+        assertEquals(3, MeaningIndexer(stores, svc, progress).run(1))
+        // the bad page is done (no vector), so it does not come back every time; the other pages have their vector
+        assertEquals(0, stores.get(1).pagesWithoutVectors(5).size)
+        assertEquals(setOf(0, 2), svc.search(1, "aliasing", null).map { it.page }.toSet())
+        assertTrue(progress.progress.value.getValue(1).finished)
     }
 
     @Test fun modelFilesKnowWhenTheFileIsComplete() {

@@ -48,6 +48,11 @@ class MeaningService(
         return matrix.best(query, allowed, RankingConfig.MEANING_CANDIDATES)
     }
 
+    /** Loads the model now, so the first search does not wait for it. Safe to call again and from any thread. */
+    fun warmUp() {
+        runCatching { embedder().embedQuery("ready") }
+    }
+
     /** Frees the memory of the model. */
     @Synchronized
     fun release() {

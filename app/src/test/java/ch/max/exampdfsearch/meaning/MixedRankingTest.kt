@@ -32,29 +32,34 @@ class MixedRankingTest {
         assertFalse(r.page(1, 0).hit.byMeaning)
     }
 
-    @Test fun cosineBelowTheFloorCountsAsZero() {
-        val low = RankingConfig.MEANING_FLOOR - 0.05
-        val r = mix(listOf(kw(1, 0, 4.0)), listOf(mn(1, 0, 0.9), mn(1, 1, low)))
+    @Test fun pagesFarBelowTheBestCosineAreNotRelated() {
+        val far = 0.80 - RankingConfig.MEANING_RANGE - 0.01
+        val r = mix(listOf(kw(1, 0, 4.0)), listOf(mn(1, 0, 0.80), mn(1, 1, far)))
         assertTrue(r.none { it.hit.page == 1 }) // not related: not shown at all
     }
 
     @Test fun weakMeaningHitsWithoutWordsAreLeftOut() {
-        // best cosine 0.9; a page at 0.40 scales to (0.40-0.35)/(0.9-0.35) = 0.09, below the minimum of 0.25
-        val r = mix(emptyList(), listOf(mn(1, 0, 0.9), mn(1, 1, 0.40), mn(1, 2, 0.70)))
+        // best 0.80, range 0.06: a page at 0.75 scores 1 - 0.05/0.06 = 0.17, below the minimum of 0.25; 0.78 scores 0.67
+        val r = mix(emptyList(), listOf(mn(1, 0, 0.80), mn(1, 1, 0.75), mn(1, 2, 0.78)))
         assertEquals(listOf(0, 2), r.map { it.hit.page })
     }
 
-    @Test fun meaningScoreIsScaledBetweenFloorAndBest() {
-        val r = mix(emptyList(), listOf(mn(1, 0, 0.85), mn(1, 1, 0.60)))
-        val expected = 0.5 * ((0.60 - RankingConfig.MEANING_FLOOR) / (0.85 - RankingConfig.MEANING_FLOOR))
-        assertEquals(0.5, r.page(1, 0).relevance, 1e-9)
-        assertEquals(expected, r.page(1, 1).relevance, 1e-9)
+    @Test fun meaningScoreFallsLinearlyFromTheBestPage() {
+        val r = mix(emptyList(), listOf(mn(1, 0, 0.80), mn(1, 1, 0.77)))
+        assertEquals(0.5, r.page(1, 0).relevance, 1e-9)                                   // best: 0.5 * 1.0
+        assertEquals(0.5 * (1.0 - 0.03 / RankingConfig.MEANING_RANGE), r.page(1, 1).relevance, 1e-9)
     }
 
-    @Test fun nothingRelatedGivesNothing() {
-        assertTrue(mix(emptyList(), listOf(mn(1, 0, 0.1), mn(1, 1, 0.2))).isEmpty())
-        assertTrue(mix(emptyList(), emptyList()).isEmpty())
+    @Test fun anUnrelatedQuestionGivesNothingByMeaning() {
+        // measured: unrelated questions peak at 0.61 to 0.63
+        assertTrue(mix(emptyList(), listOf(mn(1, 0, 0.63), mn(1, 1, 0.62))).isEmpty())
+        // the pages with the words are still shown, and the meaning adds nothing to them
+        val r = mix(listOf(kw(1, 0, 5.0)), listOf(mn(1, 0, 0.63), mn(1, 1, 0.62)))
+        assertEquals(listOf(0), r.map { it.hit.page })
+        assertEquals(0.5, r.single().relevance, 1e-9)
     }
+
+    @Test fun nothingFoundGivesNothing() = assertTrue(mix(emptyList(), emptyList()).isEmpty())
 
     @Test fun keywordOnlyWhenNoMeaningHits() {
         val r = mix(listOf(kw(1, 0, 8.0), kw(1, 1, 4.0)), emptyList())
@@ -77,8 +82,9 @@ class MixedRankingTest {
 
     @Test fun aMuchBetterMatchFromALowerLabelStillWins() {
         val labels: (Long) -> Int? = { if (it == 2L) 0 else 4 }
-        // pdf 1 (no bonus): words and meaning = 1.0. pdf 2 (best label, bonus 0.10): meaning only, scaled to 0.5 -> 0.6
-        val r = mix(listOf(kw(1, 0, 9.0)), listOf(mn(1, 0, 0.8), mn(2, 0, 0.7)), labels)
+        // pdf 1 (no bonus): words and meaning = 1.0. pdf 2 (best label, bonus 0.10): meaning only, 0.5 * 0.5 + 0.10 = 0.35
+        val r = mix(listOf(kw(1, 0, 9.0)), listOf(mn(1, 0, 0.80), mn(2, 0, 0.77)), labels)
+        assertEquals(listOf(1L, 2L), r.map { it.hit.pdfId })
         assertEquals(1L, r.first().hit.pdfId)
     }
 

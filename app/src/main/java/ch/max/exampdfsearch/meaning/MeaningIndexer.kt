@@ -36,11 +36,11 @@ class MeaningIndexer(private val stores: IndexStores, private val service: Meani
             if (pages.isEmpty()) break
             val passagesOf = pages.map { Passages.split(it.text) }
             val flat = passagesOf.flatten()
-            val vectors = if (flat.isEmpty()) emptyList() else service.embedder().embedDocuments(flat)
+            val vectors = if (flat.isEmpty()) emptyList() else embedAll(flat)
             var next = 0
             var storedInBatch = 0
             pages.forEachIndexed { i, page ->
-                val own = vectors.subList(next, next + passagesOf[i].size)
+                val own = vectors.subList(next, next + passagesOf[i].size).filterNotNull()
                 next += passagesOf[i].size
                 if (store.addVectors(page.pdfId, page.page, own, expectedText = page.text)) storedInBatch++
             }
@@ -53,10 +53,36 @@ class MeaningIndexer(private val stores: IndexStores, private val service: Meani
         return prepared
     }
 
+    /**
+     * A vector for every passage, or null for a passage the model cannot read. If the whole batch fails, the passages are
+     * tried one by one, so one bad passage never stops the other pages. A page whose passage fails is still marked done.
+     */
+    private fun embedAll(passages: List<String>): List<FloatArray?> {
+        val model = service.embedder() // throws MeaningUnavailable if the model is missing
+        return try {
+            model.embedDocuments(passages)
+        } catch (e: Throwable) {
+            android.util.Log.w("Meaning", "batch of ${passages.size} failed (${e.message?.take(100)}), trying one by one")
+            passages.map { embedOne(model, it) }
+        }
+    }
+
+    private fun embedOne(model: TextEmbedder, passage: String): FloatArray? = try {
+        model.embedDocuments(listOf(passage)).single()
+    } catch (e: Throwable) {
+        // maybe too long for the model: try the first half of the words
+        val words = passage.split(' ')
+        if (words.size < SHORTEN_ABOVE_WORDS) null
+        else try { model.embedDocuments(listOf(words.take(words.size / 2).joinToString(" "))).single() } catch (e2: Throwable) { null }
+    }
+
     fun report(projectId: Long) {
         val (done, total) = stores.get(projectId).vectorProgress()
         progress.set(projectId, PrepareProgress(done, total))
     }
 
-    private companion object { const val BATCH_PAGES = 8 }
+    private companion object {
+        const val BATCH_PAGES = 8
+        const val SHORTEN_ABOVE_WORDS = 20
+    }
 }

@@ -11,8 +11,8 @@ object MeaningModel {
     const val SIZE_BYTES = 164_626_432L
     /** Numbers in each vector. */
     const val DIMENSION = 768
-    /** Longest text the model reads at once, in tokens. About 250 words fit. */
-    const val MAX_TOKENS = 512
+    /** Longest text the model reads at once, in tokens. Text with formulas has about 2.2 tokens per word, so 250 words can be 600 tokens. */
+    const val MAX_TOKENS = 1024
 
     const val DOCUMENT_PREFIX = "title: none | text: "
     const val QUERY_PREFIX = "task: search result | query: "

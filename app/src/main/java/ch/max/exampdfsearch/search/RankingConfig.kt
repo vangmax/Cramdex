@@ -13,10 +13,15 @@ object RankingConfig {
     const val MEANING_WEIGHT = 0.5
 
     /**
-     * A cosine below this is "not related" and gives a meaning score of 0. The scale from this value up to the best
-     * cosine of the search is the meaning score 0 to 1. Tune it on real PDFs: higher = fewer, safer meaning hits.
+     * If even the best page has a cosine below this, the question is not related to any page and meaning gives nothing.
+     * Measured on the Tab S9 with EmbeddingGemma 2 and 53 PDFs: real questions peak at 0.77 to 0.81, unrelated ones
+     * ("capital of France", "banana bread") at 0.61 to 0.63. The cosines of one search are close together, so the
+     * meaning score is relative to the best page, see [MEANING_RANGE].
      */
-    const val MEANING_FLOOR = 0.35
+    const val MEANING_MIN_BEST = 0.66
+
+    /** A page this far (in cosine) below the best page, or more, gets a meaning score of 0. The best page gets 1. */
+    const val MEANING_RANGE = 0.06
 
     /** Best pages taken from the meaning search before they are mixed with the keyword hits. */
     const val MEANING_CANDIDATES = 40

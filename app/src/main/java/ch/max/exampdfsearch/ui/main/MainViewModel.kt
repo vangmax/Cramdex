@@ -192,6 +192,13 @@ class MainViewModel(
     val availableEngines: StateFlow<List<SearchEngine>> = modelManager.state.map { m -> SearchEngine.entries.filter { !it.needsModel || m.installed } }.distinctUntilChanged().hold(SearchEngine.entries.filter { !it.needsModel })
 
     val modelState: StateFlow<ModelState> = modelManager.state
+
+    init {
+        // Engine 3 loads its model while the owner types, so the first search is quick.
+        viewModelScope.launch(Dispatchers.IO) {
+            combine(engine, modelManager.state) { e, m -> e.needsModel && m.installed }.distinctUntilChanged().collect { if (it) meaning.warmUp() }
+        }
+    }
     fun downloadModel() = modelManager.start()
     fun pauseModelDownload() = modelManager.pause()
     fun deleteModel() { viewModelScope.launch(Dispatchers.IO) { app.deleteModel() } }

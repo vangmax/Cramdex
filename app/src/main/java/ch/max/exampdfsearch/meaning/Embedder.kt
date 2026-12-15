@@ -16,8 +16,16 @@ interface TextEmbedder : AutoCloseable {
     fun embedQuery(text: String): FloatArray
 }
 
-/** EmbeddingGemma 2 through LiteRT-LM, on the CPU. The model is loaded when it is first needed. */
-class LiteRtEmbedder(private val modelFile: File, private val cacheDir: File) : TextEmbedder {
+/**
+ * EmbeddingGemma 2 through LiteRT-LM. Runs on the GPU, which was about 6 times faster than the CPU on the Tab S9
+ * (0.12 s against 0.8 s for a 200-word passage). If the GPU does not work, it switches to the CPU and stays there.
+ * The model is loaded when it is first needed.
+ */
+class LiteRtEmbedder(
+    private val modelFile: File,
+    private val cacheDir: File,
+    private var useGpu: Boolean = true,
+) : TextEmbedder {
     private var engine: EmbeddingEngine? = null
     private val options = EmbeddingOptions(normalize = true)
 
@@ -27,30 +35,47 @@ class LiteRtEmbedder(private val modelFile: File, private val cacheDir: File) : 
         val e = EmbeddingEngine(
             EmbeddingEngineConfig(
                 modelPath = modelFile.absolutePath,
-                backend = Backend.CPU(),
+                backend = if (useGpu) Backend.GPU() else Backend.CPU(),
                 cacheDir = cacheDir.absolutePath,
                 maxInputLength = MeaningModel.MAX_TOKENS,
             ),
         )
+        val t = System.nanoTime()
         e.initialize()
+        android.util.Log.i("Meaning", "model loaded on the ${if (useGpu) "GPU" else "CPU"} in ${(System.nanoTime() - t) / 1_000_000} ms")
         engine = e
         e
     }
 
+    /** Runs [block]. If the GPU fails (not because the text is too long), the CPU is used from now on and [block] runs again. */
     @Synchronized
+    private fun <T> guarded(block: (EmbeddingEngine) -> T): T {
+        return try {
+            block(engine())
+        } catch (e: Throwable) {
+            if (!useGpu || e.message?.contains("sequence length") == true) throw e
+            android.util.Log.w("Meaning", "GPU failed (${e.message?.take(100)}), using the CPU")
+            runCatching { engine?.close() }
+            engine = null
+            useGpu = false
+            block(engine())
+        }
+    }
+
     override fun embedDocuments(texts: List<String>): List<FloatArray> =
         texts.chunked(BATCH).flatMap { chunk ->
             val inputs = chunk.map { listOf<InputData>(InputData.Text(MeaningModel.DOCUMENT_PREFIX + it.trim())) }
-            engine().computeEmbeddingBatch(inputs, options).map { VectorMath.normalised(it.embedding) }
+            val t = System.nanoTime()
+            guarded { it.computeEmbeddingBatch(inputs, options) }.map { r -> VectorMath.normalised(r.embedding) }
+                .also { android.util.Log.i("Meaning", "embedded ${chunk.size} passages in ${(System.nanoTime() - t) / 1_000_000} ms") }
         }
 
-    @Synchronized
     override fun embedQuery(text: String): FloatArray =
-        VectorMath.normalised(engine().computeEmbedding(listOf<InputData>(InputData.Text(MeaningModel.QUERY_PREFIX + text.trim())), options).embedding)
+        VectorMath.normalised(guarded { it.computeEmbedding(listOf<InputData>(InputData.Text(MeaningModel.QUERY_PREFIX + text.trim())), options) }.embedding)
 
     @Synchronized
     override fun close() {
-        engine?.close()
+        runCatching { engine?.close() }
         engine = null
     }
 

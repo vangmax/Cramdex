@@ -23,6 +23,9 @@ class MeaningWorker(context: Context, params: WorkerParameters) : CoroutineWorke
             Result.success()
         } catch (e: MeaningUnavailable) {
             Result.failure()
+        } catch (e: Exception) {
+            android.util.Log.w("Meaning", "preparing pages stopped: ${e.message}")
+            if (runAttemptCount >= 3) Result.failure() else Result.retry()
         }
     }
 
