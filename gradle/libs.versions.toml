@@ -1,4 +1,5 @@
 [versions]
+pdfium = "2.0.3"
 agp = "9.5.3"
 kotlin = "2.5.0"
 composeBom = "2026.12.00"
@@ -13,6 +14,7 @@ androidxTestExt = "1.3.0"
 androidxTestRunner = "1.7.0"
 
 [libraries]
+pdfium-android = { module = "io.legere:pdfiumandroid", version.ref = "pdfium" }
 androidx-compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
 androidx-compose-ui = { module = "androidx.compose.ui:ui" }
 androidx-compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }

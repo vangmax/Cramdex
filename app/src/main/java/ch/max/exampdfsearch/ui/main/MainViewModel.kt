@@ -36,6 +36,7 @@ class MainViewModel(
     private val importController: ImportController,
     private val tabRepo: TabRepository,
     private val sessions: PdfSessions,
+    private val engineTest: suspend (Long, (ch.max.exampdfsearch.pdf.BenchmarkResult) -> Unit) -> Unit,
 ) : ViewModel() {
 
     private fun <T> Flow<T>.hold(initial: T): StateFlow<T> =
@@ -118,6 +119,8 @@ class MainViewModel(
     }
 
     fun saveView(tabId: Long, page: Int, zoom: Float) { viewModelScope.launch { tabRepo.saveView(tabId, page, zoom) } }
+
+    suspend fun runEngineTest(projectId: Long, report: (ch.max.exampdfsearch.pdf.BenchmarkResult) -> Unit) = engineTest(projectId, report)
 
     suspend fun openSession(pdfId: Long): PdfSession? = sessions.get(pdfId)
 

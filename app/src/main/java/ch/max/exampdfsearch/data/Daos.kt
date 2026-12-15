@@ -47,6 +47,7 @@ interface PdfDao {
     @Query("UPDATE pdf_files SET displayName = :name, nameEditedByOwner = 1 WHERE id = :id") suspend fun rename(id: Long, name: String)
     @Query("UPDATE pdf_files SET labelId = :labelId WHERE id = :id") suspend fun setLabel(id: Long, labelId: Long?)
     @Query("SELECT * FROM pdf_files WHERE id = :id") suspend fun get(id: Long): PdfFileEntity?
+    @Query("SELECT * FROM pdf_files WHERE projectId = :projectId ORDER BY id") suspend fun getAll(projectId: Long): List<PdfFileEntity>
     @Query("DELETE FROM pdf_files WHERE id = :id") suspend fun delete(id: Long)
     @Query("SELECT displayName FROM pdf_files WHERE projectId = :projectId") suspend fun displayNames(projectId: Long): List<String>
     @Query("SELECT originalName FROM pdf_files WHERE folderId = :folderId") suspend fun originalNames(folderId: Long): List<String>

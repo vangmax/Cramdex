@@ -5,7 +5,12 @@ import ch.max.exampdfsearch.data.AppDatabase
 import ch.max.exampdfsearch.data.LabelRepository
 import ch.max.exampdfsearch.data.ProjectRepository
 import ch.max.exampdfsearch.data.TabRepository
+import ch.max.exampdfsearch.pdf.BenchmarkResult
+import ch.max.exampdfsearch.pdf.EngineBenchmark
 import ch.max.exampdfsearch.pdf.PdfRendererEngine
+import ch.max.exampdfsearch.pdf.PdfiumEngine
+import kotlinx.coroutines.withContext
+import java.io.File
 import ch.max.exampdfsearch.pdf.PdfSessions
 import ch.max.exampdfsearch.importer.ImportController
 import ch.max.exampdfsearch.importer.ImportProcessor
@@ -24,6 +29,17 @@ class ExamPdfApp : Application() {
     val labelRepository by lazy { LabelRepository(database) }
     val tabRepository by lazy { TabRepository(database) }
     val pdfSessions by lazy { PdfSessions(PdfRendererEngine(), filesDir, tabRepository) }
+    val pdfiumEngine by lazy { PdfiumEngine(this) }
+
+    /** Runs both PDF libraries on every stored PDF of the project (hidden test screen). */
+    suspend fun runEngineTest(projectId: Long, report: (BenchmarkResult) -> Unit) = withContext(Dispatchers.Default) {
+        val engines = listOf("Android PdfRenderer" to PdfRendererEngine(), "PDFium" to pdfiumEngine)
+        database.pdfs().getAll(projectId).filter { it.storedName != null }.forEach { pdf ->
+            val file = File(filesDir, "projects/$projectId/pdfs/${pdf.storedName}")
+            engines.forEach { (name, engine) -> report(EngineBenchmark.run(name, engine, file).copy(pdf = pdf.displayName)) }
+        }
+    }
+
     val importRepository by lazy { ImportRepository(database, filesDir) }
     val importProcessor by lazy { ImportProcessor(this, database, filesDir) }
     val importController by lazy { ImportController(this, importRepository, SourceScanner(this)) }

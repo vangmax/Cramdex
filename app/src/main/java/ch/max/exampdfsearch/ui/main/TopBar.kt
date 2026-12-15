@@ -2,7 +2,9 @@ package ch.max.exampdfsearch.ui.main
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -26,11 +28,13 @@ import ch.max.exampdfsearch.ui.theme.AppText
 import ch.max.exampdfsearch.ui.theme.Theme
 
 /** Top bar, 60 dp high. The menu button (46 dp) is hidden when [onMenu] is null; [trailing] holds e.g. "Back to search". */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun TopBar(
     title: String,
     onMenu: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    onTitleLongPress: (() -> Unit)? = null,
     trailing: @Composable () -> Unit = {},
 ) {
     val c = Theme.colors
@@ -59,7 +63,10 @@ fun TopBar(
                 }
             }
         }
-        Text(title, style = AppText.title, color = c.barText, maxLines = 1, modifier = Modifier.weight(1f))
+        Text(
+            title, style = AppText.title, color = c.barText, maxLines = 1,
+            modifier = Modifier.weight(1f).then(if (onTitleLongPress != null) Modifier.combinedClickable(onClick = {}, onLongClick = onTitleLongPress) else Modifier),
+        )
         trailing()
     }
 }

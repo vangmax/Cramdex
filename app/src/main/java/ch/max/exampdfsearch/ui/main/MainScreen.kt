@@ -64,8 +64,9 @@ fun MainScreen(vm: MainViewModel) {
 
     var menuOpen by rememberSaveable { mutableStateOf(false) }
     var showFiles by rememberSaveable { mutableStateOf(false) }
+    var showDebug by rememberSaveable { mutableStateOf(false) }
     var showLabels by rememberSaveable { mutableStateOf(false) }
-    BackHandler(enabled = showFiles) { showFiles = false }
+    BackHandler(enabled = showFiles || showDebug) { if (showDebug) showDebug = false else showFiles = false }
     var dialog by remember { mutableStateOf<ProjectDialog?>(null) }
 
     // First start: no project yet, so open the menu where "New project" is.
@@ -73,6 +74,13 @@ fun MainScreen(vm: MainViewModel) {
     LaunchedEffect(noProjects) { if (noProjects) menuOpen = true }
 
     Column(Modifier.fillMaxSize().background(c.bar).windowInsetsPadding(WindowInsets.statusBars)) {
+        if (showDebug) {
+            TopBar(title = "PDF library test", onMenu = null) {
+                AppButton("Back", { showDebug = false }, c.barText, fill = c.barSoft, minHeight = 46.dp, horizontalPadding = 18.dp, style = AppText.body)
+            }
+            DebugScreen(run = { report -> current?.let { vm.runEngineTest(it.id, report) } }, modifier = Modifier.weight(1f))
+            return@Column
+        }
         if (showFiles) {
             TopBar(title = current?.name ?: "Exam PDF Search", onMenu = null) {
                 AppButton("Back to search", { showFiles = false }, c.barText, fill = c.barSoft, minHeight = 46.dp, horizontalPadding = 18.dp, style = AppText.body)
@@ -90,7 +98,7 @@ fun MainScreen(vm: MainViewModel) {
             )
             return@Column
         }
-        TopBar(title = current?.name ?: "Exam PDF Search", onMenu = { menuOpen = !menuOpen })
+        TopBar(title = current?.name ?: "Exam PDF Search", onMenu = { menuOpen = !menuOpen }, onTitleLongPress = { showDebug = true })
         Row(
             Modifier.weight(1f).fillMaxSize().background(c.bg)
                 .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars)),
