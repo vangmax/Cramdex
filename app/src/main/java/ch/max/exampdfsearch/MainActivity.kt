@@ -16,7 +16,7 @@ class MainActivity : ComponentActivity() {
     private val viewModel: MainViewModel by viewModels {
         viewModelFactory { initializer {
             val app = application as ExamPdfApp
-            MainViewModel(app.projectRepository, app.importRepository, app.importController)
+            MainViewModel(app.projectRepository, app.labelRepository, app.importRepository, app.importController)
         } }
     }
 

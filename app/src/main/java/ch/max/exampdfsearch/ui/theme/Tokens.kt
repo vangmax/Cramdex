@@ -94,3 +94,29 @@ object DefaultLabels {
         "Exams" to Exams,
     )
 }
+
+/** A colour the owner can pick for a label. [name] is only used for screen readers; the label always shows its name as text (L4). */
+data class LabelPreset(val name: String, val palette: LabelPalette)
+
+/**
+ * The 5 default colours plus 5 more (L4). All of them keep a contrast of at least 4.5:1 in light and dark mode,
+ * for the name inside the box and for the edge colour used as text (checked in ContrastTest).
+ */
+object LabelPresets {
+    val all: List<LabelPreset> = listOf(
+        LabelPreset("Red", DefaultLabels.Formulas),
+        LabelPreset("Blue", DefaultLabels.Slides),
+        LabelPreset("Green", DefaultLabels.Script),
+        LabelPreset("Purple", DefaultLabels.Exercises),
+        LabelPreset("Orange", DefaultLabels.Exams),
+        LabelPreset("Pink", palette(0xFFA8205F, 0xFFFBE5EF, 0xFFFF9CC9, 0xFF4A2236)),
+        LabelPreset("Cyan", palette(0xFF0C6E86, 0xFFDDF1F6, 0xFF7FD3EA, 0xFF17404B)),
+        LabelPreset("Olive", palette(0xFF5F6B00, 0xFFF1F3D6, 0xFFD4DE78, 0xFF3A3F14)),
+        LabelPreset("Indigo", palette(0xFF4A4AC4, 0xFFE7E7FB, 0xFFB3B3FF, 0xFF2C2C5A)),
+        LabelPreset("Brown", palette(0xFF7A4B2A, 0xFFF3E9E1, 0xFFE0B48F, 0xFF40301F)),
+    )
+
+    /** The first colour that no label uses yet, for a new label. If all are used, the colours start again. */
+    fun firstUnused(used: Collection<LabelPalette>): LabelPreset =
+        all.firstOrNull { it.palette !in used } ?: all[used.size % all.size]
+}

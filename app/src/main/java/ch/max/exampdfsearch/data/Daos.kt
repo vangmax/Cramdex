@@ -18,6 +18,13 @@ interface ProjectDao {
 @Dao
 interface LabelDao {
     @Insert suspend fun insertAll(labels: List<LabelEntity>)
+    @Insert suspend fun insert(label: LabelEntity): Long
+    @Query("SELECT * FROM labels WHERE id = :id") suspend fun get(id: Long): LabelEntity?
+    @Query("UPDATE labels SET name = :name WHERE id = :id") suspend fun rename(id: Long, name: String)
+    @Query("UPDATE labels SET edgeLight = :edgeLight, fillLight = :fillLight, edgeDark = :edgeDark, fillDark = :fillDark WHERE id = :id")
+    suspend fun recolour(id: Long, edgeLight: Int, fillLight: Int, edgeDark: Int, fillDark: Int)
+    @Query("UPDATE labels SET position = :position WHERE id = :id") suspend fun setPosition(id: Long, position: Int)
+    @Query("DELETE FROM labels WHERE id = :id") suspend fun delete(id: Long)
     @Query("SELECT * FROM labels WHERE projectId = :projectId ORDER BY position") fun observe(projectId: Long): Flow<List<LabelEntity>>
     @Query("SELECT * FROM labels WHERE projectId = :projectId ORDER BY position") suspend fun getAll(projectId: Long): List<LabelEntity>
 }

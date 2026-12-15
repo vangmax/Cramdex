@@ -2,6 +2,7 @@ package ch.max.exampdfsearch.ui.theme
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.pow
@@ -50,10 +51,45 @@ class ContrastTest {
 
     @Test
     fun nameInsideLabelBoxIsReadable() {
-        for ((name, p) in DefaultLabels.all) {
-            check("$name light", LightColors.text, p.light.fill)
-            check("$name dark", DarkColors.text, p.dark.fill)
-            // The label word under the name uses the soft colour on the panel/pick, checked above.
+        for (preset in LabelPresets.all) {
+            check("${preset.name} light", LightColors.text, preset.palette.light.fill)
+            check("${preset.name} dark", DarkColors.text, preset.palette.dark.fill)
         }
+    }
+
+    /** The edge colour is also used as text: filter buttons, folder list, label dropdowns (L4). */
+    @Test
+    fun labelEdgeColourIsReadableAsTextOnEverySurface() {
+        for (preset in LabelPresets.all) {
+            for (c in listOf(LightColors, DarkColors)) {
+                val edge = preset.palette.forMode(c.isDark).edge
+                val mode = if (c.isDark) "dark" else "light"
+                check("${preset.name} $mode edge on panel", edge, c.panel)
+                check("${preset.name} $mode edge on bg", edge, c.bg)
+                check("${preset.name} $mode edge on pick", edge, c.pick)
+            }
+        }
+    }
+
+    @Test
+    fun thereAreTenDistinctPresets() {
+        assertEquals(10, LabelPresets.all.size)
+        assertEquals(10, LabelPresets.all.map { it.palette.light.edge }.toSet().size)
+        assertEquals(10, LabelPresets.all.map { it.name }.toSet().size)
+    }
+
+    @Test
+    fun firstUnusedColourIsTheFirstOneNoLabelUses() {
+        val used = DefaultLabels.all.map { it.second }
+        assertEquals("Pink", LabelPresets.firstUnused(used).name)
+        assertEquals("Red", LabelPresets.firstUnused(emptyList()).name)
+        assertEquals("Red", LabelPresets.firstUnused(used - DefaultLabels.Formulas).name)
+    }
+
+    @Test
+    fun colourStartsAgainWhenAllAreUsed() {
+        val all = LabelPresets.all.map { it.palette }
+        assertEquals("Red", LabelPresets.firstUnused(all).name)
+        assertEquals("Blue", LabelPresets.firstUnused(all + DefaultLabels.Formulas).name)
     }
 }

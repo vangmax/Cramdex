@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ch.max.exampdfsearch.ui.components.AppButton
 import ch.max.exampdfsearch.ui.files.FilesScreen
+import ch.max.exampdfsearch.ui.files.LabelsDialog
 import ch.max.exampdfsearch.ui.theme.AppText
 import ch.max.exampdfsearch.ui.theme.Theme
 
@@ -36,6 +37,9 @@ private sealed interface ProjectDialog {
     data class Rename(val project: ProjectUi) : ProjectDialog
     data class Delete(val project: ProjectUi) : ProjectDialog
     data class RenamePdf(val pdf: FilePdfUi) : ProjectDialog
+    data object AddLabel : ProjectDialog
+    data class RenameLabel(val label: LabelUi) : ProjectDialog
+    data class DeleteLabel(val label: LabelUi, val usedBy: Int) : ProjectDialog
 }
 
 /**
@@ -52,12 +56,14 @@ fun MainScreen(vm: MainViewModel) {
     val files by vm.files.collectAsStateWithLifecycle()
     val selectedFolderId by vm.selectedFolderId.collectAsStateWithLifecycle()
     val importMessage by vm.importMessage.collectAsStateWithLifecycle()
+    val labelMessage by vm.labelMessage.collectAsStateWithLifecycle()
 
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> if (uri != null) vm.importFolder(uri) }
     val pickFiles = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> if (uris.isNotEmpty()) vm.importFiles(uris) }
 
     var menuOpen by rememberSaveable { mutableStateOf(false) }
     var showFiles by rememberSaveable { mutableStateOf(false) }
+    var showLabels by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = showFiles) { showFiles = false }
     var dialog by remember { mutableStateOf<ProjectDialog?>(null) }
 
@@ -76,6 +82,7 @@ fun MainScreen(vm: MainViewModel) {
                 onAddFolder = { pickFolder.launch(null) },
                 onAddFiles = { pickFiles.launch(arrayOf("application/pdf")) },
                 onRenamePdf = { dialog = ProjectDialog.RenamePdf(it) },
+                onEditLabels = { vm.clearLabelMessage(); showLabels = true },
                 onPdfLabel = vm::setPdfLabel, onFolderLabel = vm::setFolderLabel, onRemovePdf = vm::removePdf,
                 modifier = Modifier.weight(1f).windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars)),
             )
@@ -107,11 +114,39 @@ fun MainScreen(vm: MainViewModel) {
         }
     }
 
+    if (showLabels && showFiles) {
+        // How many folders and PDFs use each label, so deleting can warn.
+        val usage = labels.associate { l ->
+            l.id to files.folders.count { it.ownLabelId == l.id } + files.pdfs.count { it.ownLabelId == l.id }
+        }
+        LabelsDialog(
+            labels = labels, usage = usage, message = labelMessage,
+            onAdd = { dialog = ProjectDialog.AddLabel },
+            onRename = { dialog = ProjectDialog.RenameLabel(it) },
+            onRecolour = { label, preset -> vm.recolourLabel(label.id, preset) },
+            onDelete = { label ->
+                val n = usage[label.id] ?: 0
+                if (n == 0) vm.deleteLabel(label.id) else dialog = ProjectDialog.DeleteLabel(label, n)
+            },
+            onDismiss = { showLabels = false },
+        )
+    }
+
     when (val d = dialog) {
         null -> Unit
         ProjectDialog.New -> NameDialog("New project", "", "Create", { vm.createProject(it); dialog = null }, { dialog = null })
         is ProjectDialog.Rename -> NameDialog("Rename project", d.project.name, "Save", { vm.renameProject(d.project.id, it); dialog = null }, { dialog = null })
         is ProjectDialog.RenamePdf -> NameDialog("Rename PDF", d.pdf.name, "Save", { vm.renamePdf(d.pdf.id, it); dialog = null }, { dialog = null })
+        ProjectDialog.AddLabel -> NameDialog("New label", "", "Add", { vm.addLabel(it); dialog = null }, { dialog = null })
+        is ProjectDialog.RenameLabel -> NameDialog("Rename label", d.label.name, "Save", { vm.renameLabel(d.label.id, it); dialog = null }, { dialog = null })
+        is ProjectDialog.DeleteLabel -> ConfirmDialog(
+            title = "Delete label \"${d.label.name}\"?",
+            text = "${d.usedBy} ${if (d.usedBy == 1) "folder or PDF uses" else "folders and PDFs use"} this label. " +
+                "They will show \"No label yet\". No PDF is deleted.",
+            confirmText = "Delete label",
+            onConfirm = { vm.deleteLabel(d.label.id); dialog = null },
+            onDismiss = { dialog = null },
+        )
         is ProjectDialog.Delete -> DeleteProjectDialog(d.project.name, { vm.deleteProject(d.project.id); dialog = null }, { dialog = null })
     }
 }

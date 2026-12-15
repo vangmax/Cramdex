@@ -52,12 +52,20 @@ fun FilesScreen(
     onPdfLabel: (pdfId: Long, labelId: Long?) -> Unit,
     onFolderLabel: (folderId: Long, labelId: Long?) -> Unit,
     onRemovePdf: (Long) -> Unit,
+    onEditLabels: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = Theme.colors
     val folder = state.folders.find { it.id == selectedFolderId }
     Row(modifier.fillMaxSize().background(c.panel)) {
-        FolderList(state.folders, selectedFolderId, onSelectFolder, Modifier.width(290.dp).fillMaxHeight())
+        Column(Modifier.width(290.dp).fillMaxHeight()) {
+            FolderList(state.folders, selectedFolderId, onSelectFolder, Modifier.weight(1f).fillMaxWidth())
+            Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
+            AppButton(
+                "Edit labels", onEditLabels, c.accent, Modifier.fillMaxWidth().padding(12.dp),
+                border = c.accent, minHeight = 46.dp, style = AppText.body,
+            )
+        }
         Box(Modifier.width(1.dp).fillMaxHeight().background(c.line))
         Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 28.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

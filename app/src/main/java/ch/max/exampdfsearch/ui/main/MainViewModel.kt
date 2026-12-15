@@ -4,12 +4,15 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ch.max.exampdfsearch.data.PdfStatus
+import ch.max.exampdfsearch.data.LabelRepository
 import ch.max.exampdfsearch.data.ProjectRepository
 import ch.max.exampdfsearch.data.palette
 import ch.max.exampdfsearch.domain.FolderNode
 import ch.max.exampdfsearch.domain.effectiveLabelId
 import ch.max.exampdfsearch.importer.ImportController
 import ch.max.exampdfsearch.importer.ImportRepository
+import ch.max.exampdfsearch.ui.theme.LabelPreset
+import ch.max.exampdfsearch.ui.theme.LabelPresets
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,6 +28,7 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalCoroutinesApi::class)
 class MainViewModel(
     private val repo: ProjectRepository,
+    private val labelRepo: LabelRepository,
     private val imports: ImportRepository,
     private val importController: ImportController,
 ) : ViewModel() {
@@ -109,6 +113,26 @@ class MainViewModel(
         viewModelScope.launch { importMessage.value = importController.importFiles(project.id, folder, uris).message }
     }
 
+    /** Problem of the last label change ("name already used"), shown in the label dialog. */
+    val labelMessage = MutableStateFlow<String?>(null)
+
+    fun addLabel(name: String) {
+        val project = currentProject.value ?: return
+        val preset = LabelPresets.firstUnused(labels.value.map { it.palette })
+        viewModelScope.launch {
+            val id = labelRepo.add(project.id, name, preset.palette)
+            labelMessage.value = if (id == null) NAME_PROBLEM else null
+        }
+    }
+
+    fun renameLabel(id: Long, name: String) {
+        viewModelScope.launch { labelMessage.value = if (labelRepo.rename(id, name)) null else NAME_PROBLEM }
+    }
+
+    fun recolourLabel(id: Long, preset: LabelPreset) { viewModelScope.launch { labelRepo.recolour(id, preset.palette) } }
+    fun deleteLabel(id: Long) { viewModelScope.launch { labelRepo.delete(id) } }
+    fun clearLabelMessage() { labelMessage.value = null }
+
     fun renamePdf(id: Long, name: String) { viewModelScope.launch { imports.renamePdf(id, name) } }
     fun setPdfLabel(id: Long, labelId: Long?) { viewModelScope.launch { imports.setPdfLabel(id, labelId) } }
     fun setFolderLabel(id: Long, labelId: Long?) { viewModelScope.launch { imports.setFolderLabel(id, labelId) } }
@@ -121,5 +145,9 @@ class MainViewModel(
         PdfStatus.DAMAGED -> "Cannot open: ${detail?.lowercase() ?: "damaged file"}"
         PdfStatus.PASSWORD_PROTECTED -> "Cannot open: password protected"
         PdfStatus.DUPLICATE -> "Skipped. ${detail ?: "Already in this project"}"
+    }
+
+    private companion object {
+        const val NAME_PROBLEM = "That name is empty or already used by another label."
     }
 }

@@ -85,3 +85,17 @@ fun DeleteProjectDialog(projectName: String, onConfirm: () -> Unit, onDismiss: (
         dismissButton = { AppButton("Cancel", onDismiss, c.text, border = c.line, horizontalPadding = 16.dp) },
     )
 }
+
+/** A yes/no question with a plain text. */
+@Composable
+fun ConfirmDialog(title: String, text: String, confirmText: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    val c = Theme.colors
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = c.panel,
+        title = { Text(title, style = AppText.title, color = c.text) },
+        text = { Text(text, style = AppText.body, color = c.text) },
+        confirmButton = { AppButton(confirmText, onConfirm, c.onAccent, fill = c.accent, horizontalPadding = 16.dp) },
+        dismissButton = { AppButton("Cancel", onDismiss, c.text, border = c.line, horizontalPadding = 16.dp) },
+    )
+}

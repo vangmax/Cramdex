@@ -2,6 +2,7 @@ package ch.max.exampdfsearch
 
 import android.app.Application
 import ch.max.exampdfsearch.data.AppDatabase
+import ch.max.exampdfsearch.data.LabelRepository
 import ch.max.exampdfsearch.data.ProjectRepository
 import ch.max.exampdfsearch.importer.ImportController
 import ch.max.exampdfsearch.importer.ImportProcessor
@@ -17,6 +18,7 @@ import kotlinx.coroutines.launch
 class ExamPdfApp : Application() {
     val database by lazy { AppDatabase.create(this) }
     val projectRepository by lazy { ProjectRepository(database, filesDir) }
+    val labelRepository by lazy { LabelRepository(database) }
     val importRepository by lazy { ImportRepository(database, filesDir) }
     val importProcessor by lazy { ImportProcessor(this, database, filesDir) }
     val importController by lazy { ImportController(this, importRepository, SourceScanner(this)) }
