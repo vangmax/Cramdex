@@ -1,0 +1,49 @@
+package ch.max.exampdfsearch.data
+
+import androidx.room.testing.MigrationTestHelper
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class MigrationTest {
+    @get:Rule
+    val helper = MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), AppDatabase::class.java)
+
+    @Test fun migrate1To2KeepsPdfsAndOpenTabs() {
+        helper.createDatabase("migration-test", 1).apply {
+            execSQL("INSERT INTO projects (id, name, createdAt) VALUES (1, 'P', 0)")
+            execSQL("INSERT INTO folders (id, projectId, parentId, name, labelId) VALUES (1, 1, NULL, 'Slides', NULL)")
+            execSQL(
+                "INSERT INTO pdf_files (id, projectId, folderId, displayName, nameEditedByOwner, originalName, sha256, storedName, pageCount, status, statusDetail, labelId) " +
+                    "VALUES (7, 1, 1, '03 Sampling', 0, 'a.pdf', 'abc', '7.pdf', 48, 'READY', NULL, NULL)",
+            )
+            execSQL("INSERT INTO open_tabs (id, projectId, pdfId, position, page, zoom, active) VALUES (1, 1, 7, 0, 13, 1.5, 1)")
+            close()
+        }
+        val db = helper.runMigrationsAndValidate("migration-test", 2, true, MIGRATION_1_2)
+        db.query("SELECT displayName, sha256, sourceUri, pageCount, status FROM pdf_files WHERE id = 7").use {
+            it.moveToFirst()
+            assertEquals("03 Sampling", it.getString(0))
+            assertEquals("abc", it.getString(1))
+            assertEquals(true, it.isNull(2))
+            assertEquals(48, it.getInt(3))
+            assertEquals("READY", it.getString(4))
+        }
+        db.query("SELECT pdfId, page, zoom, active FROM open_tabs").use {
+            assertEquals(1, it.count)
+            it.moveToFirst()
+            assertEquals(7L, it.getLong(0))
+            assertEquals(13, it.getInt(1))
+            assertEquals(1.5f, it.getFloat(2), 0.001f)
+            assertEquals(1, it.getInt(3))
+        }
+        // New rule: several PDFs without hash (queued) are allowed.
+        db.execSQL("INSERT INTO pdf_files (projectId, folderId, displayName, nameEditedByOwner, originalName, pageCount, status) VALUES (1, 1, 'x', 0, 'x.pdf', 0, 'QUEUED')")
+        db.execSQL("INSERT INTO pdf_files (projectId, folderId, displayName, nameEditedByOwner, originalName, pageCount, status) VALUES (1, 1, 'y', 0, 'y.pdf', 0, 'QUEUED')")
+    }
+}

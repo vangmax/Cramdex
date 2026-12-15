@@ -52,7 +52,11 @@ data class FolderEntity(
     val labelId: Long?,
 )
 
-enum class PdfStatus { QUEUED, COPYING, READY, DAMAGED, PASSWORD_PROTECTED }
+/**
+ * QUEUED: waiting for the background copy. COPYING: copy in progress (redone after a restart).
+ * DUPLICATE: same content as another PDF of the project, skipped (I6). DAMAGED and PASSWORD_PROTECTED: not readable (I7).
+ */
+enum class PdfStatus { QUEUED, COPYING, READY, DAMAGED, PASSWORD_PROTECTED, DUPLICATE }
 
 /**
  * A PDF of a project. The copy lives in the app's private storage as `projects/<projectId>/pdfs/<storedName>` (I3).
@@ -75,8 +79,12 @@ data class PdfFileEntity(
     val displayName: String,
     val nameEditedByOwner: Boolean = false,
     val originalName: String,
-    val sha256: String,
-    val storedName: String,
+    /** Content hash, known after the copy. Null while queued; several nulls are allowed by the unique index. */
+    val sha256: String? = null,
+    /** File name inside the project's pdfs folder, known after the copy. */
+    val storedName: String? = null,
+    /** Where the file is copied from (system picker URI), until the copy is done. */
+    val sourceUri: String? = null,
     val pageCount: Int = 0,
     val status: PdfStatus = PdfStatus.QUEUED,
     val statusDetail: String? = null,

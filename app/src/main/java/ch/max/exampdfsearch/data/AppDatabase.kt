@@ -14,7 +14,7 @@ import androidx.room.RoomDatabase
         ProjectEntity::class, LabelEntity::class, FolderEntity::class,
         PdfFileEntity::class, OpenTabEntity::class, AppStateEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -27,6 +27,8 @@ abstract class AppDatabase : RoomDatabase() {
 
     companion object {
         fun create(context: Context): AppDatabase =
-            Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "app.db").build()
+            Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "app.db")
+                .addMigrations(*ALL_MIGRATIONS)
+                .build()
     }
 }

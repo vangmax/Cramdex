@@ -1,0 +1,40 @@
+package ch.max.exampdfsearch.data
+
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+
+/**
+ * 1 to 2: a PDF row can exist before the file is copied, so `sha256` and `storedName` may be empty, and `sourceUri` is new.
+ * SQLite cannot change "NOT NULL" in place, so the table is rebuilt. Dropping `pdf_files` would delete the rows of
+ * `open_tabs` through their foreign key (ON DELETE CASCADE), so those rows are saved and put back.
+ */
+val MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE `open_tabs_backup` AS SELECT * FROM `open_tabs`")
+        db.execSQL(
+            "CREATE TABLE `pdf_files_new` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `projectId` INTEGER NOT NULL, " +
+                "`folderId` INTEGER NOT NULL, `displayName` TEXT NOT NULL, `nameEditedByOwner` INTEGER NOT NULL, " +
+                "`originalName` TEXT NOT NULL, `sha256` TEXT, `storedName` TEXT, `sourceUri` TEXT, `pageCount` INTEGER NOT NULL, " +
+                "`status` TEXT NOT NULL, `statusDetail` TEXT, `labelId` INTEGER, " +
+                "FOREIGN KEY(`projectId`) REFERENCES `projects`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , " +
+                "FOREIGN KEY(`folderId`) REFERENCES `folders`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , " +
+                "FOREIGN KEY(`labelId`) REFERENCES `labels`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        )
+        db.execSQL(
+            "INSERT INTO `pdf_files_new` (`id`, `projectId`, `folderId`, `displayName`, `nameEditedByOwner`, `originalName`, " +
+                "`sha256`, `storedName`, `pageCount`, `status`, `statusDetail`, `labelId`) " +
+                "SELECT `id`, `projectId`, `folderId`, `displayName`, `nameEditedByOwner`, `originalName`, " +
+                "`sha256`, `storedName`, `pageCount`, `status`, `statusDetail`, `labelId` FROM `pdf_files`",
+        )
+        db.execSQL("DROP TABLE `pdf_files`")
+        db.execSQL("ALTER TABLE `pdf_files_new` RENAME TO `pdf_files`")
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_pdf_files_projectId_sha256` ON `pdf_files` (`projectId`, `sha256`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_pdf_files_folderId` ON `pdf_files` (`folderId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_pdf_files_labelId` ON `pdf_files` (`labelId`)")
+        db.execSQL("DELETE FROM `open_tabs`")
+        db.execSQL("INSERT INTO `open_tabs` SELECT * FROM `open_tabs_backup`")
+        db.execSQL("DROP TABLE `open_tabs_backup`")
+    }
+}
+
+val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2)

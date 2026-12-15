@@ -111,4 +111,11 @@ class DisplayNameMakerTest {
         assertEquals(slides.size, DisplayNameMaker.make(slides).size)
         assertEquals(emptyList<String>(), DisplayNameMaker.make(emptyList()))
     }
+
+    @Test fun lateFileUsesTheSharedWordsOfTheWholeFolder() {
+        val earlier = slides.take(3)
+        val all = earlier + slides[3]
+        val names = DisplayNameMaker.make(listOf(slides[3]), usedNames = listOf("01 Introduction", "02 Fourier Transform"), folderNames = all)
+        assertEquals(listOf("04 Filter Formulas"), names)
+    }
 }

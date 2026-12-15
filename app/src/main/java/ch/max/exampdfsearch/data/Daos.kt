@@ -27,6 +27,8 @@ interface FolderDao {
     @Insert suspend fun insert(folder: FolderEntity): Long
     @Query("SELECT * FROM folders WHERE projectId = :projectId ORDER BY name") fun observe(projectId: Long): Flow<List<FolderEntity>>
     @Query("UPDATE folders SET labelId = :labelId WHERE id = :id") suspend fun setLabel(id: Long, labelId: Long?)
+    @Query("SELECT * FROM folders WHERE projectId = :projectId AND parentId IS :parentId AND name = :name COLLATE NOCASE LIMIT 1")
+    suspend fun find(projectId: Long, parentId: Long?, name: String): FolderEntity?
 }
 
 @Dao
@@ -37,6 +39,19 @@ interface PdfDao {
     suspend fun findByHash(projectId: Long, sha256: String): PdfFileEntity?
     @Query("UPDATE pdf_files SET displayName = :name, nameEditedByOwner = 1 WHERE id = :id") suspend fun rename(id: Long, name: String)
     @Query("UPDATE pdf_files SET labelId = :labelId WHERE id = :id") suspend fun setLabel(id: Long, labelId: Long?)
+    @Query("SELECT * FROM pdf_files WHERE id = :id") suspend fun get(id: Long): PdfFileEntity?
+    @Query("DELETE FROM pdf_files WHERE id = :id") suspend fun delete(id: Long)
+    @Query("SELECT displayName FROM pdf_files WHERE projectId = :projectId") suspend fun displayNames(projectId: Long): List<String>
+    @Query("SELECT originalName FROM pdf_files WHERE folderId = :folderId") suspend fun originalNames(folderId: Long): List<String>
+
+    /** The next PDF that still needs its copy. COPYING means an earlier run was interrupted, so it is done again. */
+    @Query("SELECT * FROM pdf_files WHERE projectId = :projectId AND status IN ('QUEUED', 'COPYING') ORDER BY id LIMIT 1")
+    suspend fun nextToProcess(projectId: Long): PdfFileEntity?
+    @Query("SELECT DISTINCT projectId FROM pdf_files WHERE status IN ('QUEUED', 'COPYING')") suspend fun projectsWithPending(): List<Long>
+    @Query("UPDATE pdf_files SET status = :status, statusDetail = :detail WHERE id = :id")
+    suspend fun setStatus(id: Long, status: PdfStatus, detail: String?)
+    @Query("UPDATE pdf_files SET sha256 = :sha256, storedName = :storedName, pageCount = :pages, status = 'READY', statusDetail = NULL, sourceUri = NULL WHERE id = :id")
+    suspend fun markReady(id: Long, sha256: String, storedName: String, pages: Int)
 }
 
 @Dao

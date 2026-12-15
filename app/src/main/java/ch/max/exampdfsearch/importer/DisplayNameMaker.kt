@@ -19,20 +19,25 @@ object DisplayNameMaker {
     private enum class Level { SHORT, KEEP_SHARED_WORDS, KEEP_VERSION_WORDS }
 
     /**
-     * Names for all files of ONE folder.
+     * Names for files of ONE folder.
      *
-     * @param originalNames file names of the folder, with extension. All of them, also the ones imported earlier,
-     *   because "shared by all files" depends on the whole folder.
-     * @param usedNames display names already taken in the project (other folders, and names the owner chose by hand).
-     * @return one display name per original name, in the same order. All different from each other and from [usedNames],
-     *   compared without regard to upper or lower case (N1.4).
+     * @param originalNames the file names (with extension) that need a display name.
+     * @param folderNames all file names of the folder, also the ones imported earlier and the ones in [originalNames],
+     *   because "shared by all files" depends on the whole folder. Default: only [originalNames].
+     * @param usedNames display names already taken in the project (other files, and names the owner chose by hand).
+     * @return one display name per entry of [originalNames], in the same order. All different from each other and from
+     *   [usedNames], compared without regard to upper or lower case (N1.4).
      */
-    fun make(originalNames: List<String>, usedNames: Collection<String> = emptyList()): List<String> {
-        val tokenLists = originalNames.map { tokens(it) }
-        val shared = sharedWords(tokenLists)
+    fun make(
+        originalNames: List<String>,
+        usedNames: Collection<String> = emptyList(),
+        folderNames: List<String> = originalNames,
+    ): List<String> {
+        val shared = sharedWords(folderNames.map { tokens(it) })
         val taken = usedNames.mapTo(HashSet()) { it.lowercase() }
 
-        return tokenLists.map { tokens ->
+        return originalNames.map { original ->
+            val tokens = tokens(original)
             val name = Level.entries.asSequence()
                 .map { build(tokens, shared, it) }
                 .firstOrNull { it.isNotBlank() && it.lowercase() !in taken }
