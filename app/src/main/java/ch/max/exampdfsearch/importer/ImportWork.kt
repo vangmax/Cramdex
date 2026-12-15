@@ -14,7 +14,10 @@ class ImportWorker(context: Context, params: WorkerParameters) : CoroutineWorker
     override suspend fun doWork(): Result {
         val projectId = inputData.getLong(KEY_PROJECT, -1)
         if (projectId < 0) return Result.failure()
-        (applicationContext as ExamPdfApp).importProcessor.processProject(projectId)
+        val app = applicationContext as ExamPdfApp
+        app.importProcessor.processProject(projectId)
+        // Then the text of the copied PDFs goes into the search index. This also resumes after a restart (I5).
+        app.indexProcessor.processProject(projectId)
         return Result.success()
     }
 

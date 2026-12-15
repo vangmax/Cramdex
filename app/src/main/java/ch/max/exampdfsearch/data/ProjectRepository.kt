@@ -8,7 +8,11 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /** Projects (P1) and the "last project" memory (P3). [filesDir] is the app's private storage root. */
-class ProjectRepository(private val db: AppDatabase, private val filesDir: File) {
+class ProjectRepository(
+    private val db: AppDatabase,
+    private val filesDir: File,
+    private val indexes: ch.max.exampdfsearch.search.IndexStores? = null,
+) {
     fun observeProjects(): Flow<List<ProjectEntity>> = db.projects().observeAll()
     fun observeLastProjectId(): Flow<Long?> = db.appState().observeLastProjectId()
     fun observeLabels(projectId: Long): Flow<List<LabelEntity>> = db.labels().observe(projectId)
@@ -29,6 +33,7 @@ class ProjectRepository(private val db: AppDatabase, private val filesDir: File)
 
     /** Deletes the project, all its rows (cascade) and its PDF copies. The original files are never touched (I3). */
     suspend fun deleteProject(id: Long) {
+        indexes?.forget(id)
         db.projects().delete(id)
         withContext(Dispatchers.IO) { File(filesDir, "projects/$id").deleteRecursively() }
     }

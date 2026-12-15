@@ -1,4 +1,6 @@
 [versions]
+sqliteBundled = "2.7.1"
+mlkitText = "16.0.1"
 pdfium = "2.0.3"
 agp = "9.5.3"
 kotlin = "2.5.0"
@@ -14,6 +16,8 @@ androidxTestExt = "1.3.0"
 androidxTestRunner = "1.7.0"
 
 [libraries]
+androidx-sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version.ref = "sqliteBundled" }
+mlkit-text = { module = "com.google.mlkit:text-recognition", version.ref = "mlkitText" }
 pdfium-android = { module = "io.legere:pdfiumandroid", version.ref = "pdfium" }
 androidx-compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
 androidx-compose-ui = { module = "androidx.compose.ui:ui" }

@@ -46,4 +46,22 @@ class MigrationTest {
         db.execSQL("INSERT INTO pdf_files (projectId, folderId, displayName, nameEditedByOwner, originalName, pageCount, status) VALUES (1, 1, 'x', 0, 'x.pdf', 0, 'QUEUED')")
         db.execSQL("INSERT INTO pdf_files (projectId, folderId, displayName, nameEditedByOwner, originalName, pageCount, status) VALUES (1, 1, 'y', 0, 'y.pdf', 0, 'QUEUED')")
     }
+
+    @Test fun migrate2To3AddsReadingProgressWithZeroes() {
+        helper.createDatabase("migration-test-3", 2).apply {
+            execSQL("INSERT INTO projects (id, name, createdAt) VALUES (1, 'P', 0)")
+            execSQL("INSERT INTO folders (id, projectId, parentId, name, labelId) VALUES (1, 1, NULL, 'Slides', NULL)")
+            execSQL(
+                "INSERT INTO pdf_files (id, projectId, folderId, displayName, nameEditedByOwner, originalName, sha256, storedName, pageCount, status) " +
+                    "VALUES (7, 1, 1, 'A', 0, 'a.pdf', 'abc', '7.pdf', 48, 'READY')",
+            )
+            close()
+        }
+        val db = helper.runMigrationsAndValidate("migration-test-3", 3, true, MIGRATION_2_3)
+        db.query("SELECT indexedPages, indexDone FROM pdf_files WHERE id = 7").use {
+            it.moveToFirst()
+            assertEquals(0, it.getInt(0))
+            assertEquals(0, it.getInt(1))
+        }
+    }
 }

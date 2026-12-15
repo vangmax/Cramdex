@@ -55,7 +55,14 @@ interface PdfDao {
     /** The next PDF that still needs its copy. COPYING means an earlier run was interrupted, so it is done again. */
     @Query("SELECT * FROM pdf_files WHERE projectId = :projectId AND status IN ('QUEUED', 'COPYING') ORDER BY id LIMIT 1")
     suspend fun nextToProcess(projectId: Long): PdfFileEntity?
-    @Query("SELECT DISTINCT projectId FROM pdf_files WHERE status IN ('QUEUED', 'COPYING')") suspend fun projectsWithPending(): List<Long>
+    @Query("SELECT DISTINCT projectId FROM pdf_files WHERE status IN ('QUEUED', 'COPYING') OR (status = 'READY' AND indexDone = 0)")
+    suspend fun projectsWithPending(): List<Long>
+
+    /** The next copied PDF whose text is not completely in the search index. */
+    @Query("SELECT * FROM pdf_files WHERE projectId = :projectId AND status = 'READY' AND indexDone = 0 ORDER BY id LIMIT 1")
+    suspend fun nextToIndex(projectId: Long): PdfFileEntity?
+    @Query("UPDATE pdf_files SET indexedPages = :pages WHERE id = :id") suspend fun setIndexedPages(id: Long, pages: Int)
+    @Query("UPDATE pdf_files SET indexDone = 1, indexedPages = pageCount WHERE id = :id") suspend fun setIndexDone(id: Long)
     @Query("UPDATE pdf_files SET status = :status, statusDetail = :detail WHERE id = :id")
     suspend fun setStatus(id: Long, status: PdfStatus, detail: String?)
     @Query("UPDATE pdf_files SET sha256 = :sha256, storedName = :storedName, pageCount = :pages, status = 'READY', statusDetail = NULL, sourceUri = NULL WHERE id = :id")

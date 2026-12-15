@@ -13,6 +13,9 @@ class PdfSession(private val document: PdfDocument, cacheBytes: Int = 48 * 1024 
 
     fun aspect(page: Int): Float = document.aspect(page)
 
+    /** Text and character boxes of a page, for highlighting. */
+    fun pageText(page: Int): PageText? = document.pageText(page)
+
     private val cache = object : LruCache<String, Bitmap>(cacheBytes) {
         override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
     }

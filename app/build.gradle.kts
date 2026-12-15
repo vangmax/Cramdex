@@ -41,6 +41,8 @@ android {
 }
 
 dependencies {
+    implementation(libs.androidx.sqlite.bundled)
+    implementation(libs.mlkit.text)
     implementation(libs.pdfium.android)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)

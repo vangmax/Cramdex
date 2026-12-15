@@ -37,4 +37,12 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
     }
 }
 
-val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2)
+/** 2 to 3: reading progress of the search index (phase 2). PDFs of version 2 are read into the index at the next start. */
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `pdf_files` ADD COLUMN `indexedPages` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `pdf_files` ADD COLUMN `indexDone` INTEGER NOT NULL DEFAULT 0")
+    }
+}
+
+val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3)

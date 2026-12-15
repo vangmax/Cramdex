@@ -6,7 +6,7 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 
 /**
- * Normal tables only. The search index (FTS5, phase 2) goes into a separate database file,
+ * Normal tables only. The search index (FTS5) is a separate database file per project (see IndexStore),
  * so adding it never needs a migration of these tables.
  */
 @Database(
@@ -14,7 +14,7 @@ import androidx.room.RoomDatabase
         ProjectEntity::class, LabelEntity::class, FolderEntity::class,
         PdfFileEntity::class, OpenTabEntity::class, AppStateEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {

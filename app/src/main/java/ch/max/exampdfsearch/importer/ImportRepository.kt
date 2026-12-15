@@ -10,7 +10,11 @@ import java.io.File
  * Puts PDFs into the project as "queued" rows: folders, display names and labels are decided here, at once, so the
  * owner sees the names right away. The copy itself is done later by [ImportProcessor] in the background.
  */
-class ImportRepository(private val db: AppDatabase, private val filesDir: File) {
+class ImportRepository(
+    private val db: AppDatabase,
+    private val filesDir: File,
+    private val indexes: ch.max.exampdfsearch.search.IndexStores? = null,
+) {
 
     /**
      * A picked folder with subfolders (I1, I4). Subfolders become folders of the project and get a label if their name
@@ -75,6 +79,7 @@ class ImportRepository(private val db: AppDatabase, private val filesDir: File) 
     suspend fun removePdf(id: Long) {
         val pdf = db.pdfs().get(id) ?: return
         db.pdfs().delete(id)
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { indexes?.get(pdf.projectId)?.removePdf(id) }
         pdf.storedName?.let { File(filesDir, "projects/${pdf.projectId}/pdfs/$it").delete() }
     }
 

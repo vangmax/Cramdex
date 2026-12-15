@@ -1,5 +1,6 @@
 package ch.max.exampdfsearch.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -89,6 +90,10 @@ data class PdfFileEntity(
     val status: PdfStatus = PdfStatus.QUEUED,
     val statusDetail: String? = null,
     val labelId: Long? = null,
+    /** Pages already read into the search index (I5). Reading continues from here after a restart. */
+    @ColumnInfo(defaultValue = "0") val indexedPages: Int = 0,
+    /** True when every page is in the search index. */
+    @ColumnInfo(defaultValue = "0") val indexDone: Boolean = false,
 )
 
 /** An open tab: one per PDF (V2). Remembers page and zoom. */
