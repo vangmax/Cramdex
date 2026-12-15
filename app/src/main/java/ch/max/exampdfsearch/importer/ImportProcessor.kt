@@ -29,7 +29,12 @@ class ImportProcessor(
     suspend fun processProject(projectId: Long): Int {
         var handled = 0
         while (true) {
-            val next = db.pdfs().nextToProcess(projectId) ?: return handled
+            val next = db.pdfs().nextToProcess(projectId)
+            if (next == null) {
+                // Unpacked ZIP files are only needed until they are copied.
+                File(filesDir, "projects/$projectId/$ZIP_TEMP").deleteRecursively()
+                return handled
+            }
             processOne(next)
             handled++
         }
@@ -91,5 +96,10 @@ class ImportProcessor(
     private fun releasePermission(uri: String?) {
         if (uri == null) return
         runCatching { context.contentResolver.releasePersistableUriPermission(Uri.parse(uri), Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+    }
+
+    companion object {
+        /** Folder inside a project for PDFs unpacked from a ZIP file, until they are copied. */
+        const val ZIP_TEMP = "zip-temp"
     }
 }

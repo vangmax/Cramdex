@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
-enum class PageSource { TEXT, OCR }
+enum class PageSource { TEXT, OCR, TEX }
 
 /** A recognised word of a scanned page: where it is in the page text, and where on the page. */
 data class OcrWord(val start: Int, val end: Int, val rect: NormRect)
@@ -127,6 +127,15 @@ class IndexStore(private val file: File) {
             query("SELECT fts_rowid FROM page_info WHERE pdf_id = ?", pdfId) { it.getLong(0) }.forEach { exec("DELETE FROM page_fts WHERE rowid = ?", it) }
             exec("DELETE FROM page_info WHERE pdf_id = ?", pdfId)
             exec("DELETE FROM ocr_words WHERE pdf_id = ?", pdfId)
+        }
+        versionFlow.value++
+    }
+
+    /** Removes the text of an attached .tex file (pages below 0, see [TexPages]). */
+    fun removeTex(pdfId: Long) {
+        write {
+            query("SELECT fts_rowid FROM page_info WHERE pdf_id = ? AND page < 0", pdfId) { it.getLong(0) }.forEach { exec("DELETE FROM page_fts WHERE rowid = ?", it) }
+            exec("DELETE FROM page_info WHERE pdf_id = ? AND page < 0", pdfId)
         }
         versionFlow.value++
     }

@@ -34,12 +34,16 @@ fun MenuPanel(
     projects: List<ProjectUi>,
     currentProjectId: Long?,
     pdfs: List<PdfUi>,
+    bookmarks: List<BookmarkUi>,
     onSelectProject: (Long) -> Unit,
     onNewProject: () -> Unit,
     onRenameProject: (ProjectUi) -> Unit,
     onDeleteProject: (ProjectUi) -> Unit,
     onOpenPdf: (PdfUi) -> Unit,
     onAddOrLabel: () -> Unit,
+    onSettings: () -> Unit,
+    onOpenBookmark: (BookmarkUi) -> Unit,
+    onRemoveBookmark: (BookmarkUi) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = Theme.colors
@@ -83,6 +87,23 @@ fun MenuPanel(
                             Text(pdf.label?.name ?: "No label yet", style = AppText.note, color = c.soft, modifier = Modifier.padding(start = 13.dp))
                         }
                     }
+                    // Bookmarks (V4): tap opens the page, "Remove" deletes the bookmark.
+                    if (bookmarks.isNotEmpty()) {
+                        Box(Modifier.fillMaxWidth().padding(top = 12.dp).height(1.dp).background(c.line))
+                        Box(Modifier.padding(top = 12.dp)) { SectionTitle("Bookmarks") }
+                        bookmarks.forEach { b ->
+                            Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = 54.dp).clip(RoundedCornerShape(8.dp)), verticalAlignment = Alignment.CenterVertically) {
+                                Column(
+                                    Modifier.weight(1f).clickable(role = Role.Button) { onOpenBookmark(b) }.padding(horizontal = 4.dp, vertical = 5.dp),
+                                    verticalArrangement = Arrangement.Center,
+                                ) {
+                                    NameBox(b.name, b.label?.palette)
+                                    Text("Page ${b.page + 1}", style = AppText.note, color = c.soft, modifier = Modifier.padding(start = 13.dp))
+                                }
+                                AppButton("Remove", { onRemoveBookmark(b) }, c.accent, style = AppText.note, horizontalPadding = 6.dp)
+                            }
+                        }
+                    }
                 }
             }
             // Always visible, also with a long PDF list.
@@ -91,13 +112,10 @@ fun MenuPanel(
                     "Add or label PDFs", onAddOrLabel, c.accent, Modifier.fillMaxWidth(),
                     border = c.accent, minHeight = 46.dp, style = AppText.body,
                 )
-                Column {
-                    AppButton(
-                        "Settings", {}, c.text, Modifier.fillMaxWidth(),
-                        enabled = false, border = c.line, minHeight = 46.dp, style = AppText.body,
-                    )
-                    Text("Comes in a later version", style = AppText.note, color = c.soft, modifier = Modifier.padding(start = 4.dp, top = 4.dp))
-                }
+AppButton(
+                    "Settings", onSettings, c.text, Modifier.fillMaxWidth(),
+                    border = c.line, minHeight = 46.dp, style = AppText.body,
+                )
             }
         }
         Box(Modifier.width(1.dp).fillMaxHeight().background(c.line))

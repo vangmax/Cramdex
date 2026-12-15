@@ -2,6 +2,8 @@ package ch.max.exampdfsearch
 
 import android.app.Application
 import ch.max.exampdfsearch.data.AppDatabase
+import ch.max.exampdfsearch.data.BookmarkRepository
+import ch.max.exampdfsearch.data.TexRepository
 import ch.max.exampdfsearch.data.LabelRepository
 import ch.max.exampdfsearch.data.ProjectRepository
 import ch.max.exampdfsearch.data.TabRepository
@@ -35,6 +37,9 @@ class ExamPdfApp : Application() {
     val importRepository by lazy { ImportRepository(database, filesDir, indexStores) }
     val importProcessor by lazy { ImportProcessor(this, database, filesDir, EngineProbe(pdfEngine)) }
     val indexProcessor by lazy { IndexProcessor(database, filesDir, indexStores, pdfEngine, MlKitOcrEngine()) }
+    val appSettings by lazy { AppSettings(this) }
+    val bookmarkRepository by lazy { BookmarkRepository(database) }
+    val texRepository by lazy { TexRepository(database, filesDir, indexStores) }
     val searchService by lazy { SearchService(indexStores) }
     val synonymRepository by lazy { SynonymRepository(filesDir) }
     val importController by lazy { ImportController(this, importRepository, SourceScanner(this)) }

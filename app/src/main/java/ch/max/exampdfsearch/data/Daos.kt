@@ -13,6 +13,7 @@ interface ProjectDao {
     @Query("SELECT * FROM projects WHERE id = :id") suspend fun get(id: Long): ProjectEntity?
     @Query("UPDATE projects SET name = :name WHERE id = :id") suspend fun rename(id: Long, name: String)
     @Query("DELETE FROM projects WHERE id = :id") suspend fun delete(id: Long)
+    @Query("UPDATE projects SET engine = :engine WHERE id = :id") suspend fun setEngine(id: Long, engine: Int)
 }
 
 @Dao
@@ -63,6 +64,7 @@ interface PdfDao {
     suspend fun nextToIndex(projectId: Long): PdfFileEntity?
     @Query("UPDATE pdf_files SET indexedPages = :pages WHERE id = :id") suspend fun setIndexedPages(id: Long, pages: Int)
     @Query("UPDATE pdf_files SET indexDone = 1, indexedPages = pageCount WHERE id = :id") suspend fun setIndexDone(id: Long)
+    @Query("UPDATE pdf_files SET hasTex = :hasTex WHERE id = :id") suspend fun setHasTex(id: Long, hasTex: Boolean)
     @Query("UPDATE pdf_files SET status = :status, statusDetail = :detail WHERE id = :id")
     suspend fun setStatus(id: Long, status: PdfStatus, detail: String?)
     @Query("UPDATE pdf_files SET sha256 = :sha256, storedName = :storedName, pageCount = :pages, status = 'READY', statusDetail = NULL, sourceUri = NULL WHERE id = :id")
@@ -88,4 +90,12 @@ interface TabDao {
 interface AppStateDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun set(state: AppStateEntity)
     @Query("SELECT lastProjectId FROM app_state WHERE id = 1") fun observeLastProjectId(): Flow<Long?>
+}
+
+@Dao
+interface BookmarkDao {
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insert(bookmark: BookmarkEntity): Long
+    @Query("SELECT * FROM bookmarks WHERE projectId = :projectId ORDER BY createdAt, id") fun observe(projectId: Long): Flow<List<BookmarkEntity>>
+    @Query("SELECT * FROM bookmarks WHERE pdfId = :pdfId AND page = :page") suspend fun find(pdfId: Long, page: Int): BookmarkEntity?
+    @Query("DELETE FROM bookmarks WHERE id = :id") suspend fun delete(id: Long)
 }

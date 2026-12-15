@@ -10,14 +10,18 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.activity.viewModels
 import ch.max.exampdfsearch.ui.main.MainScreen
 import ch.max.exampdfsearch.ui.main.MainViewModel
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ch.max.exampdfsearch.ui.theme.AppTheme
+import ch.max.exampdfsearch.ui.viewer.LocalDarkPages
 
 class MainActivity : ComponentActivity() {
     private val viewModel: MainViewModel by viewModels {
         viewModelFactory { initializer {
             val app = application as ExamPdfApp
             MainViewModel(app.projectRepository, app.labelRepository, app.importRepository, app.importController, app.tabRepository, app.pdfSessions,
-                app.searchService, app.synonymRepository, app.indexStores)
+                app.searchService, app.synonymRepository, app.indexStores, app.appSettings, app.bookmarkRepository, app.texRepository)
         } }
     }
 
@@ -25,9 +29,13 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            // The light/dark switch is a setting (phase 3). Until then the system mode is followed.
-            AppTheme(dark = isSystemInDarkTheme()) {
-                MainScreen(viewModel)
+            // Light or dark is the owner's choice (V5). Until one is made, the tablet's mode is followed.
+            val appearance by viewModel.appearance.collectAsStateWithLifecycle()
+            val system = isSystemInDarkTheme()
+            AppTheme(dark = appearance.isDark(system)) {
+                CompositionLocalProvider(LocalDarkPages provides appearance.pagesDark(system)) {
+                    MainScreen(viewModel)
+                }
             }
         }
     }

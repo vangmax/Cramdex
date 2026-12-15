@@ -71,6 +71,8 @@ fun ViewerPane(
     hits: HitNav,
     onPreviousHit: () -> Unit,
     onNextHit: () -> Unit,
+    bookmarkedPages: Map<Long, Set<Int>>,
+    onToggleBookmark: (pdfId: Long, page: Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = Theme.colors
@@ -78,14 +80,14 @@ fun ViewerPane(
     Column(modifier.fillMaxSize().background(c.desk)) {
         TabStrip(tabs, onSelect = onSelectTab, onClose = onCloseTab)
         if (active == null) {
-            ToolRow(state = null, hits = hits, onPreviousHit = onPreviousHit, onNextHit = onNextHit, onGoTo = {})
+            ToolRow(null, hits, onPreviousHit, onNextHit, marked = false, onBookmark = {}, onGoTo = {})
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Text(message, style = AppText.body, color = c.text, modifier = Modifier.padding(24.dp))
             }
         } else {
             // A new state for every tab, so each one keeps its own page and zoom.
             androidx.compose.runtime.key(active.id) {
-                OpenPdf(active, openSession, onSaveView, jump, onJumpDone, highlightKey, highlights, hits, onPreviousHit, onNextHit, Modifier.weight(1f))
+                OpenPdf(active, openSession, onSaveView, jump, onJumpDone, highlightKey, highlights, hits, onPreviousHit, onNextHit, bookmarkedPages[active.pdfId].orEmpty(), onToggleBookmark, Modifier.weight(1f))
             }
         }
     }
@@ -104,6 +106,8 @@ private fun OpenPdf(
     hits: HitNav,
     onPreviousHit: () -> Unit,
     onNextHit: () -> Unit,
+    bookmarked: Set<Int>,
+    onToggleBookmark: (Long, Int) -> Unit,
     modifier: Modifier,
 ) {
     val c = Theme.colors
@@ -111,13 +115,13 @@ private fun OpenPdf(
     Column(modifier) {
         when (val l = loaded) {
             Loaded.Loading -> {
-                ToolRow(null, hits, onPreviousHit, onNextHit) {}
+                ToolRow(null, hits, onPreviousHit, onNextHit, false, {}, {})
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Text("Opening…", style = AppText.body, color = c.text)
                 }
             }
             Loaded.Failed -> {
-                ToolRow(null, hits, onPreviousHit, onNextHit) {}
+                ToolRow(null, hits, onPreviousHit, onNextHit, false, {}, {})
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Text("This PDF cannot be opened.", style = AppText.body, color = c.text, modifier = Modifier.padding(24.dp))
                 }
@@ -136,7 +140,7 @@ private fun OpenPdf(
                 LaunchedEffect(jump, state) {
                     if (jump != null && jump.pdfId == tab.pdfId) { state.goToPage(jump.page + 1); onJumpDone(jump.nonce) }
                 }
-                ToolRow(state, hits, onPreviousHit, onNextHit) { state.goToPage(it) }
+                ToolRow(state, hits, onPreviousHit, onNextHit, marked = (state.currentPage - 1) in bookmarked, onBookmark = { onToggleBookmark(tab.pdfId, state.currentPage - 1) }) { state.goToPage(it) }
                 PdfPages(state, highlightKey, { page -> highlights(tab.pdfId, page) }, Modifier.weight(1f).fillMaxWidth())
             }
         }
@@ -150,7 +154,7 @@ private sealed interface Loaded {
 }
 
 @Composable
-private fun ToolRow(state: ViewerState?, hits: HitNav, onPreviousHit: () -> Unit, onNextHit: () -> Unit, onGoTo: (Int) -> Unit) {
+private fun ToolRow(state: ViewerState?, hits: HitNav, onPreviousHit: () -> Unit, onNextHit: () -> Unit, marked: Boolean, onBookmark: () -> Unit, onGoTo: (Int) -> Unit) {
     val c = Theme.colors
     var askPage by remember { mutableStateOf(false) }
     Row(
@@ -176,7 +180,8 @@ private fun ToolRow(state: ViewerState?, hits: HitNav, onPreviousHit: () -> Unit
                 AppButton("Next hit", onNextHit, c.text, enabled = hits.canNext, border = c.line)
                 AppButton("−", { state?.zoomBy(1f / ViewerMath.ZOOM_STEP) }, c.text, enabled = state != null && state.zoom > ViewerMath.MIN_ZOOM, border = c.line, style = AppText.title.copy(fontWeight = null))
                 AppButton("+", { state?.zoomBy(ViewerMath.ZOOM_STEP) }, c.text, enabled = state != null && state.zoom < ViewerMath.MAX_ZOOM, border = c.line, style = AppText.title.copy(fontWeight = null))
-                AppButton("Bookmark", {}, c.text, enabled = false, border = c.line)
+                if (marked) AppButton("Bookmarked", onBookmark, c.onAccent, enabled = state != null, fill = c.accent, border = c.accent)
+                else AppButton("Bookmark", onBookmark, c.text, enabled = state != null, border = c.line)
             }
         }
     }

@@ -3,6 +3,10 @@ package ch.max.exampdfsearch.ui.main
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import ch.max.exampdfsearch.AppSettings
+import ch.max.exampdfsearch.data.BookmarkRepository
+import ch.max.exampdfsearch.data.TexRepository
+import ch.max.exampdfsearch.search.TexPages
 import ch.max.exampdfsearch.data.PdfStatus
 import ch.max.exampdfsearch.data.LabelRepository
 import ch.max.exampdfsearch.data.ProjectRepository
@@ -58,6 +62,9 @@ class MainViewModel(
     private val searchService: SearchService,
     private val synonymRepo: SynonymRepository,
     private val indexes: IndexStores,
+    private val settings: AppSettings,
+    private val bookmarkRepo: BookmarkRepository,
+    private val texRepo: TexRepository,
 ) : ViewModel() {
 
     private fun <T> Flow<T>.hold(initial: T): StateFlow<T> =
@@ -65,7 +72,7 @@ class MainViewModel(
 
     /** null while the database is still loading, so the screen does not flash an empty state. */
     val projects: StateFlow<List<ProjectUi>?> =
-        repo.observeProjects().map { list -> list.map { ProjectUi(it.id, it.name) } }.hold(null)
+        repo.observeProjects().map { list -> list.map { ProjectUi(it.id, it.name, SearchEngine.entries.find { e -> e.number == it.engine } ?: SearchEngine.SYNONYM_SEARCH) } }.hold(null)
 
     /** The last opened project (P3); falls back to the first project if it was deleted. */
     val currentProject: StateFlow<ProjectUi?> =
@@ -99,7 +106,7 @@ class MainViewModel(
                     FilePdfUi(
                         id = pdf.id, folderId = pdf.folderId, name = pdf.displayName, originalName = pdf.originalName,
                         ownLabelId = pdf.labelId, label = byId[effectiveLabelId(pdf.labelId, pdf.folderId, nodes)],
-                        pages = pdf.pageCount, status = pdf.status, searchable = pdf.indexDone,
+                        pages = pdf.pageCount, status = pdf.status, searchable = pdf.indexDone, hasTex = pdf.hasTex,
                         statusText = statusText(pdf.status, pdf.statusDetail, pdf.indexDone, pdf.indexedPages, pdf.pageCount),
                     )
                 },
@@ -149,14 +156,15 @@ class MainViewModel(
     // ---------------------------------------------------------------- Search (phase 2)
 
     val query = MutableStateFlow("")
-    val engine = MutableStateFlow(SearchEngine.SYNONYM_SEARCH)
+    /** The engine of the current project (P2). The choice is saved with the project. */
+    val engine: StateFlow<SearchEngine> = currentProject.map { it?.engine ?: SearchEngine.SYNONYM_SEARCH }.distinctUntilChanged().hold(SearchEngine.SYNONYM_SEARCH)
     private val filterLabelId = MutableStateFlow<Long?>(null)
 
     /** The label filter (S4); null = "All". A deleted label counts as "All". */
     val filter: StateFlow<Long?> = combine(filterLabelId, labels) { id, l -> id?.takeIf { x -> l.any { it.id == x } } }.hold(null)
 
     fun setQuery(text: String) { query.value = text }
-    fun setEngine(e: SearchEngine) { engine.value = e }
+    fun setEngine(e: SearchEngine) { currentProject.value?.let { p -> viewModelScope.launch { repo.setEngine(p.id, e.number) } } }
     fun setFilter(labelId: Long?) { filterLabelId.value = labelId }
 
     private val synonymRefresh = MutableStateFlow(0)
@@ -231,6 +239,7 @@ class MainViewModel(
                 SearchResultUi(
                     pdfId = r.hit.pdfId, name = ctx.name, label = ctx.label, page = r.hit.page, snippet = Words.pieces(r.hit.snippet).map { it.copy(text = it.text.replace(lineBreaks, " ")) },
                     bySynonym = r.hit.bySynonym, fromScan = info?.source == PageSource.OCR, hardToRead = info?.hardToRead == true,
+                    fromTex = TexPages.isTex(r.hit.page),
                 )
             },
             corrections = outcome.corrections, match = outcome.match, projectId = project.id,
@@ -260,8 +269,10 @@ class MainViewModel(
     fun openResult(index: Int) {
         val r = searchState.value.results.getOrNull(index) ?: return
         currentHit.value = r.pdfId to r.page
-        openPdf(r.pdfId, r.page)
-        jump.value = JumpRequest(r.pdfId, r.page, ++jumpCounter)
+        // A hit in a .tex file has no page: the PDF opens where it was, or on the first page.
+        val page = if (TexPages.isTex(r.page)) 0 else r.page
+        openPdf(r.pdfId, page)
+        jump.value = JumpRequest(r.pdfId, page, ++jumpCounter)
     }
 
     fun nextHit() { val n = hitNav.value; openResult(if (n.current == null) 0 else n.current + 1) }
@@ -273,6 +284,7 @@ class MainViewModel(
      * text match; the boxes of those characters come from the PDF (or from the stored OCR words for scanned pages).
      */
     suspend fun highlights(pdfId: Long, page: Int): List<NormRect> = withContext(Dispatchers.Default) {
+        if (TexPages.isTex(page)) return@withContext emptyList()
         val state = searchState.value
         val match = state.match ?: return@withContext emptyList()
         val store = indexes.get(state.projectId ?: return@withContext emptyList())
@@ -286,6 +298,49 @@ class MainViewModel(
             if (!Words.sameText(text.text, plain)) emptyList()
             else HighlightRects.merge(text.boxes.map { NormRect(it.left, it.top, it.right, it.bottom) }, ranges)
         }
+    }
+
+    // ---------------------------------------------------------------- Comfort (phase 3)
+
+    val appearance = settings.appearance
+    fun setDark(dark: Boolean) = settings.setDark(dark)
+    fun setDarkPdfPages(on: Boolean) = settings.setDarkPdfPages(on)
+
+    /** Bookmarks of the current project, in the order they were made (V4). */
+    val bookmarks: StateFlow<List<BookmarkUi>> = currentProject.flatMapLatest { p ->
+        if (p == null) flowOf(emptyList())
+        else combine(bookmarkRepo.observe(p.id), files) { list, f ->
+            list.mapNotNull { b -> f.pdfs.find { it.id == b.pdfId }?.let { BookmarkUi(b.id, b.pdfId, it.name, it.label, b.page) } }
+        }
+    }.hold(emptyList())
+
+    /** Bookmarks or removes the bookmark of a page. [page] is 0-based. */
+    fun toggleBookmark(pdfId: Long, page: Int) {
+        val project = currentProject.value ?: return
+        viewModelScope.launch { bookmarkRepo.toggle(project.id, pdfId, page) }
+    }
+
+    fun removeBookmark(id: Long) { viewModelScope.launch { bookmarkRepo.remove(id) } }
+
+    fun openBookmark(b: BookmarkUi) {
+        openPdf(b.pdfId, b.page)
+        jump.value = JumpRequest(b.pdfId, b.page, ++jumpCounter)
+    }
+
+    /** Attaches the text of a .tex file to a PDF (I8). */
+    fun attachTex(pdfId: Long, text: String) {
+        viewModelScope.launch {
+            val n = texRepo.attach(pdfId, text)
+            importMessage.value = if (n == 0) "That .tex file has no text to search." else "The .tex file is attached. Its text can be found now."
+        }
+    }
+
+    fun removeTex(pdfId: Long) { viewModelScope.launch { texRepo.remove(pdfId) } }
+
+    fun importZip(uri: Uri) {
+        val project = currentProject.value ?: return
+        importMessage.value = "Unpacking the ZIP file…"
+        viewModelScope.launch { importMessage.value = importController.importZip(project.id, uri).message }
     }
 
     // Folder shown on "Add or label PDFs".

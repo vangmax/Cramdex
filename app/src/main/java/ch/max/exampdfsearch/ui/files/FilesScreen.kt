@@ -48,6 +48,9 @@ fun FilesScreen(
     onSelectFolder: (Long) -> Unit,
     onAddFolder: () -> Unit,
     onAddFiles: () -> Unit,
+    onAddZip: () -> Unit,
+    onAttachTex: (FilePdfUi) -> Unit,
+    onRemoveTex: (Long) -> Unit,
     onRenamePdf: (FilePdfUi) -> Unit,
     onOpenPdf: (FilePdfUi) -> Unit,
     onPdfLabel: (pdfId: Long, labelId: Long?) -> Unit,
@@ -76,7 +79,7 @@ fun FilesScreen(
                 }
                 AppButton("Add folder", onAddFolder, c.onAccent, fill = c.accent, border = c.accent, horizontalPadding = 18.dp, style = AppText.body)
                 AppButton("Add files", onAddFiles, c.text, border = c.accent, horizontalPadding = 18.dp, style = AppText.body)
-                AppButton("Add ZIP", {}, c.text, enabled = false, border = c.accent, horizontalPadding = 18.dp, style = AppText.body)
+                AppButton("Add ZIP", onAddZip, c.text, border = c.accent, horizontalPadding = 18.dp, style = AppText.body)
             }
             if (folder == null) {
                 Text("Choose \"Add folder\" or \"Add files\" to bring PDFs into this project.", style = AppText.body, color = c.soft)
@@ -85,7 +88,7 @@ fun FilesScreen(
                 val rows = state.pdfs.filter { it.folderId == folder.id }
                 TableHeader()
                 LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
-                    items(rows, key = { it.id }) { pdf -> PdfRow(pdf, labels, onRenamePdf, onOpenPdf, onPdfLabel, onRemovePdf) }
+                    items(rows, key = { it.id }) { pdf -> PdfRow(pdf, labels, onRenamePdf, onOpenPdf, onPdfLabel, onRemovePdf, onAttachTex, onRemoveTex) }
                 }
             }
         }
@@ -170,6 +173,8 @@ private fun PdfRow(
     onOpen: (FilePdfUi) -> Unit,
     onLabel: (Long, Long?) -> Unit,
     onRemove: (Long) -> Unit,
+    onAttachTex: (FilePdfUi) -> Unit,
+    onRemoveTex: (Long) -> Unit,
 ) {
     val c = Theme.colors
     val own = labels.find { it.id == pdf.ownLabelId }
@@ -182,6 +187,16 @@ private fun PdfRow(
             ) {
                 NameBox(pdf.name, pdf.label?.palette)
                 Text(pdf.originalName, style = AppText.note, color = c.soft)
+                // I8: a .tex file makes its text, formulas included, searchable. A hit opens this PDF.
+                if (pdf.status == PdfStatus.READY) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (pdf.hasTex) {
+                        Text(".tex file attached", style = AppText.note, color = c.soft)
+                        AppButton("Remove .tex", { onRemoveTex(pdf.id) }, c.accent, style = AppText.note, minHeight = 36.dp, horizontalPadding = 6.dp)
+                        AppButton("Replace .tex", { onAttachTex(pdf) }, c.accent, style = AppText.note, minHeight = 36.dp, horizontalPadding = 6.dp)
+                    } else {
+                        AppButton("Attach .tex", { onAttachTex(pdf) }, c.accent, style = AppText.note, minHeight = 36.dp, horizontalPadding = 6.dp)
+                    }
+                }
             }
             AppButton("Rename", { onRename(pdf) }, c.text, Modifier.width(RenameWidth), border = c.line, horizontalPadding = 4.dp, style = AppText.note)
             AppDropdown(

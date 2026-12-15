@@ -64,4 +64,29 @@ class MigrationTest {
             assertEquals(0, it.getInt(1))
         }
     }
+
+    @Test fun migrate3To4AddsEngineBookmarksAndTexFlag() {
+        helper.createDatabase("migration-test-4", 3).apply {
+            execSQL("INSERT INTO projects (id, name, createdAt) VALUES (1, 'P', 0)")
+            execSQL("INSERT INTO folders (id, projectId, parentId, name, labelId) VALUES (1, 1, NULL, 'Slides', NULL)")
+            execSQL(
+                "INSERT INTO pdf_files (id, projectId, folderId, displayName, nameEditedByOwner, originalName, sha256, storedName, pageCount, status, indexedPages, indexDone) " +
+                    "VALUES (7, 1, 1, 'A', 0, 'a.pdf', 'abc', '7.pdf', 48, 'READY', 48, 1)",
+            )
+            close()
+        }
+        val db = helper.runMigrationsAndValidate("migration-test-4", 4, true, MIGRATION_3_4)
+        db.query("SELECT engine FROM projects WHERE id = 1").use { it.moveToFirst(); assertEquals(2, it.getInt(0)) }
+        db.query("SELECT hasTex, indexDone, pageCount FROM pdf_files WHERE id = 7").use {
+            it.moveToFirst()
+            assertEquals(0, it.getInt(0))
+            assertEquals(1, it.getInt(1))
+            assertEquals(48, it.getInt(2))
+        }
+        db.execSQL("INSERT INTO bookmarks (projectId, pdfId, page, createdAt) VALUES (1, 7, 3, 0)")
+        db.query("SELECT COUNT(*) FROM bookmarks").use { it.moveToFirst(); assertEquals(1, it.getInt(0)) }
+        // One bookmark per page: the unique index must exist after the migration.
+        val duplicate = runCatching { db.execSQL("INSERT INTO bookmarks (projectId, pdfId, page, createdAt) VALUES (1, 7, 3, 1)") }
+        assertEquals(true, duplicate.isFailure)
+    }
 }

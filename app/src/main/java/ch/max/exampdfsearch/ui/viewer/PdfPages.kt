@@ -48,6 +48,21 @@ import kotlin.math.roundToInt
 
 private val PagePadding = 12.dp
 
+/** True when PDF pages are drawn dark: dark mode with "Dark PDF pages in dark mode" ticked (V5). */
+val LocalDarkPages = androidx.compose.runtime.compositionLocalOf { false }
+
+/** Turns black into white and white into black, colours keep their hue roughly. Used only for dark PDF pages. */
+private val InvertFilter = androidx.compose.ui.graphics.ColorFilter.colorMatrix(
+    androidx.compose.ui.graphics.ColorMatrix(
+        floatArrayOf(
+            -1f, 0f, 0f, 0f, 255f,
+            0f, -1f, 0f, 0f, 255f,
+            0f, 0f, -1f, 0f, 255f,
+            0f, 0f, 0f, 1f, 0f,
+        ),
+    ),
+)
+
 /** Two fingers zoom. One finger is not touched, so it still scrolls. */
 private fun Modifier.pinchZoom(onZoom: (Float) -> Unit): Modifier = composed {
     val current by rememberUpdatedState(onZoom)
@@ -122,15 +137,23 @@ private fun PageItem(
     // The words of the current search, marked like a highlighter (V3).
     var marks by remember(page, highlightKey) { mutableStateOf<List<NormRect>>(emptyList()) }
     LaunchedEffect(page, highlightKey) { marks = if (highlightKey == null) emptyList() else highlights(page) }
-    val markColor = Theme.colors.hit
-    Box(Modifier.width(width).height(height).background(Color.White).semantics { contentDescription = "Page ${page + 1}" }) {
-        shown?.let { Image(it.asImageBitmap(), null, Modifier.width(width).height(height), contentScale = ContentScale.FillBounds, filterQuality = FilterQuality.Medium) }
+    val darkPages = LocalDarkPages.current
+    // On a dark page the marker is drawn see-through on top, because "multiply" would make it black.
+    val markColor = if (darkPages) Theme.colors.hit.copy(alpha = 0.55f) else Theme.colors.hit
+    val markBlend = if (darkPages) BlendMode.SrcOver else BlendMode.Multiply
+    Box(Modifier.width(width).height(height).background(if (darkPages) Color(0xFF111111) else Color.White).semantics { contentDescription = "Page ${page + 1}" }) {
+        shown?.let {
+            Image(
+                it.asImageBitmap(), null, Modifier.width(width).height(height), contentScale = ContentScale.FillBounds,
+                filterQuality = FilterQuality.Medium, colorFilter = if (darkPages) InvertFilter else null,
+            )
+        }
         if (marks.isNotEmpty()) Canvas(Modifier.matchParentSize()) {
             for (r in marks) {
                 val pad = 1.5.dp.toPx()
                 drawRect(
                     markColor, Offset(r.left * size.width - pad, r.top * size.height - pad),
-                    Size((r.right - r.left) * size.width + 2 * pad, (r.bottom - r.top) * size.height + 2 * pad), blendMode = BlendMode.Multiply,
+                    Size((r.right - r.left) * size.width + 2 * pad, (r.bottom - r.top) * size.height + 2 * pad), blendMode = markBlend,
                 )
             }
         }

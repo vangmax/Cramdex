@@ -33,6 +33,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ch.max.exampdfsearch.ui.components.AppButton
 import ch.max.exampdfsearch.ui.files.FilesScreen
 import ch.max.exampdfsearch.ui.files.LabelsDialog
+import ch.max.exampdfsearch.ui.settings.SettingsScreen
+import ch.max.exampdfsearch.search.WikipediaLink
 import ch.max.exampdfsearch.ui.theme.AppText
 import ch.max.exampdfsearch.ui.theme.Theme
 
@@ -70,6 +72,8 @@ fun MainScreen(vm: MainViewModel) {
     val hitNav by vm.hitNav.collectAsStateWithLifecycle()
     val jump by vm.jump.collectAsStateWithLifecycle()
     val synonymText by vm.synonymText.collectAsStateWithLifecycle()
+    val bookmarks by vm.bookmarks.collectAsStateWithLifecycle()
+    val appearance by vm.appearance.collectAsStateWithLifecycle()
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     var showSynonyms by rememberSaveable { mutableStateOf(false) }
@@ -82,13 +86,28 @@ fun MainScreen(vm: MainViewModel) {
         if (uri != null) scope.launch { withContext(Dispatchers.IO) { runCatching { context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(exportText) } } } }
     }
 
+    val pickZip = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) vm.importZip(uri) }
+    var texTarget by remember { mutableStateOf<FilePdfUi?>(null) }
+    val pickTex = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val target = texTarget
+        texTarget = null
+        if (uri != null && target != null) scope.launch {
+            // A .tex file is plain text; a size limit keeps a wrong file from filling the memory.
+            val text = withContext(Dispatchers.IO) {
+                runCatching { context.contentResolver.openInputStream(uri)?.use { it.readNBytes(TEX_MAX_BYTES).toString(Charsets.UTF_8) } }.getOrNull()
+            }
+            if (text != null) vm.attachTex(target.id, text)
+        }
+    }
+    val online = rememberOnline()
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> if (uri != null) vm.importFolder(uri) }
     val pickFiles = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> if (uris.isNotEmpty()) vm.importFiles(uris) }
 
     var menuOpen by rememberSaveable { mutableStateOf(false) }
     var showFiles by rememberSaveable { mutableStateOf(false) }
     var showLabels by rememberSaveable { mutableStateOf(false) }
-    BackHandler(enabled = showFiles) { showFiles = false }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = showFiles || showSettings) { showFiles = false; showSettings = false }
     var dialog by remember { mutableStateOf<ProjectDialog?>(null) }
 
     // First start: no project yet, so open the menu where "New project" is.
@@ -105,11 +124,29 @@ fun MainScreen(vm: MainViewModel) {
                 onSelectFolder = vm::selectFolder,
                 onAddFolder = { pickFolder.launch(null) },
                 onAddFiles = { pickFiles.launch(arrayOf("application/pdf")) },
+                onAddZip = { pickZip.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) },
+                onAttachTex = { texTarget = it; pickTex.launch(arrayOf("*/*")) },
+                onRemoveTex = vm::removeTex,
                 onRenamePdf = { dialog = ProjectDialog.RenamePdf(it) },
                 onOpenPdf = { vm.openPdf(it.id); showFiles = false },
                 onEditLabels = { vm.clearLabelMessage(); showLabels = true },
                 onPdfLabel = vm::setPdfLabel, onFolderLabel = vm::setFolderLabel, onRemovePdf = vm::removePdf,
                 modifier = Modifier.weight(1f).windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars)),
+            )
+            return@Column
+        }
+        if (showSettings) {
+            TopBar(title = current?.name ?: "Exam PDF Search", onMenu = null) {
+                AppButton("Back to search", { showSettings = false }, c.barText, fill = c.barSoft, minHeight = 46.dp, horizontalPadding = 18.dp, style = AppText.body)
+            }
+            SettingsScreen(
+                engine = engine, onEngine = vm::setEngine,
+                synonymText = synonymText, onEditSynonyms = { showSynonyms = true },
+                labels = labels, onMoveLabel = { label, delta -> vm.moveLabel(label.id, delta) },
+                dark = c.isDark, onDark = vm::setDark,
+                darkPages = appearance.darkPdfPages, onDarkPages = vm::setDarkPdfPages,
+                hasProject = current != null,
+                modifier = Modifier.weight(1f).windowInsetsPadding(WindowInsets.navigationBars),
             )
             return@Column
         }
@@ -123,12 +160,16 @@ fun MainScreen(vm: MainViewModel) {
                     projects = projects.orEmpty(),
                     currentProjectId = current?.id,
                     pdfs = pdfs,
+                    bookmarks = bookmarks,
                     onSelectProject = vm::selectProject,
                     onNewProject = { dialog = ProjectDialog.New },
                     onRenameProject = { dialog = ProjectDialog.Rename(it) },
                     onDeleteProject = { dialog = ProjectDialog.Delete(it) },
                     onOpenPdf = { vm.openPdf(it.id); menuOpen = false },
                     onAddOrLabel = { menuOpen = false; showFiles = true },
+                    onSettings = { menuOpen = false; showSettings = true },
+                    onOpenBookmark = { vm.openBookmark(it); menuOpen = false },
+                    onRemoveBookmark = { vm.removeBookmark(it.id) },
                 )
             }
             SearchColumn(
@@ -136,6 +177,12 @@ fun MainScreen(vm: MainViewModel) {
                 selected = hitNav.current,
                 onQuery = vm::setQuery, onEngine = vm::setEngine, onFilter = vm::setFilter, onOpen = vm::openResult,
                 onSynonyms = { showSynonyms = true },
+                online = online,
+                onWikipedia = {
+                    WikipediaLink.url(query)?.let { url ->
+                        runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
+                    }
+                },
             )
             ViewerPane(
                 tabs = tabs,
@@ -147,6 +194,8 @@ fun MainScreen(vm: MainViewModel) {
                 jump = jump, onJumpDone = vm::consumeJump,
                 highlightKey = searchState.match, highlights = vm::highlights,
                 hits = hitNav, onPreviousHit = vm::previousHit, onNextHit = vm::nextHit,
+                bookmarkedPages = bookmarks.groupBy({ it.pdfId }, { it.page }).mapValues { it.value.toSet() },
+                onToggleBookmark = vm::toggleBookmark,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -198,4 +247,30 @@ fun MainScreen(vm: MainViewModel) {
         )
         is ProjectDialog.Delete -> DeleteProjectDialog(d.project.name, { vm.deleteProject(d.project.id); dialog = null }, { dialog = null })
     }
+}
+
+private const val TEX_MAX_BYTES = 8 * 1024 * 1024
+
+/** True while the tablet has a network with internet (S7: the Wikipedia link is off in flight mode). */
+@Composable
+private fun rememberOnline(): Boolean {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var online by remember { mutableStateOf(isOnline(context)) }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        val manager = context.getSystemService(android.net.ConnectivityManager::class.java)
+        val callback = object : android.net.ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: android.net.Network) { online = isOnline(context) }
+            override fun onLost(network: android.net.Network) { online = isOnline(context) }
+            override fun onCapabilitiesChanged(network: android.net.Network, caps: android.net.NetworkCapabilities) { online = isOnline(context) }
+        }
+        runCatching { manager.registerDefaultNetworkCallback(callback) }
+        onDispose { runCatching { manager.unregisterNetworkCallback(callback) } }
+    }
+    return online
+}
+
+private fun isOnline(context: android.content.Context): Boolean {
+    val manager = context.getSystemService(android.net.ConnectivityManager::class.java) ?: return false
+    val caps = manager.getNetworkCapabilities(manager.activeNetwork ?: return false) ?: return false
+    return caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
 }

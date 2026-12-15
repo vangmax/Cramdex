@@ -29,6 +29,8 @@ class ProjectRepository(
 
     suspend fun renameProject(id: Long, name: String) = db.projects().rename(id, name.trim())
 
+    suspend fun setEngine(id: Long, engine: Int) = db.projects().setEngine(id, engine)
+
     suspend fun selectProject(id: Long) = db.appState().set(AppStateEntity(lastProjectId = id))
 
     /** Deletes the project, all its rows (cascade) and its PDF copies. The original files are never touched (I3). */

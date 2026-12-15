@@ -12,6 +12,8 @@ data class ProjectEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
     val createdAt: Long,
+    /** Search engine number of this project (REQUIREMENTS section 5). 2 = synonym search. */
+    @ColumnInfo(defaultValue = "2") val engine: Int = 2,
 )
 
 /** A label of one project. [position] 0 is the first place in the ranking (REQUIREMENTS §5, Ranking). Colours are ARGB. */
@@ -94,6 +96,8 @@ data class PdfFileEntity(
     @ColumnInfo(defaultValue = "0") val indexedPages: Int = 0,
     /** True when every page is in the search index. */
     @ColumnInfo(defaultValue = "0") val indexDone: Boolean = false,
+    /** True when a .tex file is attached to this PDF (I8). Its text is in the search index. */
+    @ColumnInfo(defaultValue = "0") val hasTex: Boolean = false,
 )
 
 /** An open tab: one per PDF (V2). Remembers page and zoom. */
@@ -120,4 +124,21 @@ data class OpenTabEntity(
 data class AppStateEntity(
     @PrimaryKey val id: Int = 1,
     val lastProjectId: Long?,
+)
+
+/** A bookmarked page (V4). [page] is 0-based. One bookmark per page. Deleted with the PDF or the project. */
+@Entity(
+    tableName = "bookmarks",
+    foreignKeys = [
+        ForeignKey(ProjectEntity::class, ["id"], ["projectId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(PdfFileEntity::class, ["id"], ["pdfId"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [Index("projectId"), Index("pdfId", "page", unique = true)],
+)
+data class BookmarkEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val projectId: Long,
+    val pdfId: Long,
+    val page: Int,
+    val createdAt: Long,
 )

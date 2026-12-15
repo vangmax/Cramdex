@@ -67,6 +67,8 @@ fun SearchColumn(
     onFilter: (Long?) -> Unit,
     onOpen: (Int) -> Unit,
     onSynonyms: () -> Unit,
+    online: Boolean,
+    onWikipedia: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = Theme.colors
@@ -132,8 +134,14 @@ fun SearchColumn(
             Results(state, readingNote, selected, showCount = keyboardOpen, onOpen = { focus.clearFocus(); keyboard?.hide(); onOpen(it) }, modifier = Modifier.weight(1f).fillMaxWidth())
             if (!keyboardOpen) {
                 Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
-                Box(Modifier.fillMaxWidth().height(50.dp).alpha(DISABLED_ALPHA).padding(horizontal = 14.dp), contentAlignment = Alignment.CenterStart) {
-                    Text("Look up on Wikipedia (needs WLAN)", style = AppText.body, color = c.accent, maxLines = 1)
+                // S7: only with a connection and a search word.
+                val canLookUp = online && query.isNotBlank()
+                Box(
+                    Modifier.fillMaxWidth().height(50.dp).alpha(if (canLookUp) 1f else DISABLED_ALPHA)
+                        .clickable(enabled = canLookUp, role = Role.Button, onClick = onWikipedia).padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    Text(if (online) "Look up on Wikipedia" else "Look up on Wikipedia (needs WLAN)", style = AppText.body, color = c.accent, maxLines = 1)
                 }
             }
         }
@@ -183,10 +191,11 @@ private fun ResultRow(r: SearchResultUi, selected: Boolean, onClick: () -> Unit)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             NameBox(r.name, r.label?.palette, modifier = Modifier.weight(1f, fill = false), maxLines = 2)
             Box(Modifier.weight(1f))
-            Text("Page ${r.page + 1}", style = AppText.body, color = c.text, maxLines = 1, softWrap = false)
+            Text(if (r.fromTex) ".tex file" else "Page ${r.page + 1}", style = AppText.body, color = c.text, maxLines = 1, softWrap = false)
         }
         val note = buildString {
             append(r.label?.name ?: "No label yet")
+            if (r.fromTex) append(", found in the .tex file")
             if (r.bySynonym) append(", found by synonym")
             if (r.hardToRead) append(", scan is hard to read") else if (r.fromScan) append(", read from a scan")
         }

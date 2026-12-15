@@ -8,7 +8,10 @@ data class LabelUi(val id: Long, val name: String, val palette: LabelPalette)
 /** A PDF as the menu shows it: display name and its effective label (own label, else folder label). Only readable PDFs. */
 data class PdfUi(val id: Long, val name: String, val label: LabelUi?)
 
-data class ProjectUi(val id: Long, val name: String)
+data class ProjectUi(val id: Long, val name: String, val engine: ch.max.exampdfsearch.search.SearchEngine = ch.max.exampdfsearch.search.SearchEngine.SYNONYM_SEARCH)
+
+/** A bookmark as the menu lists it (V4). [page] is 0-based. */
+data class BookmarkUi(val id: Long, val pdfId: Long, val name: String, val label: LabelUi?, val page: Int)
 
 /** A folder of "Add or label PDFs". [depth] is how deep it lies below the top level. [label] is the effective label. */
 data class FolderUi(
@@ -33,6 +36,8 @@ data class FilePdfUi(
     val statusText: String,
     /** True when all pages are in the search index. */
     val searchable: Boolean = false,
+    /** A .tex file is attached (I8). */
+    val hasTex: Boolean = false,
 )
 
 data class FilesState(val folders: List<FolderUi> = emptyList(), val pdfs: List<FilePdfUi> = emptyList()) {
@@ -53,6 +58,8 @@ data class SearchResultUi(
     val bySynonym: Boolean,
     val fromScan: Boolean,
     val hardToRead: Boolean,
+    /** Found in the attached .tex file, not on a PDF page (I8). */
+    val fromTex: Boolean = false,
 )
 
 /** What the search column shows. [match] is the index query that found the pages, used to mark the words in the viewer. */

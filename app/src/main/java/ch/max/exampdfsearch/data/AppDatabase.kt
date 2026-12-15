@@ -12,9 +12,9 @@ import androidx.room.RoomDatabase
 @Database(
     entities = [
         ProjectEntity::class, LabelEntity::class, FolderEntity::class,
-        PdfFileEntity::class, OpenTabEntity::class, AppStateEntity::class,
+        PdfFileEntity::class, OpenTabEntity::class, AppStateEntity::class, BookmarkEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -24,6 +24,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun pdfs(): PdfDao
     abstract fun tabs(): TabDao
     abstract fun appState(): AppStateDao
+    abstract fun bookmarks(): BookmarkDao
 
     companion object {
         fun create(context: Context): AppDatabase =
