@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Search and PDF viewer</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap">
+<style>
+body{margin:0}
+.t-light{--bar:#1D2B3A;--barText:#FFFFFF;--barSoft:#34465A;--bg:#EEF1F4;--panel:#FFFFFF;--line:#CBD3DB;--text:#17202A;--soft:#51606F;--accent:#24384D;--onAccent:#FFFFFF;--pick:#E6EBF0;--formulas:#B3263A;--slides:#1B5FB5;--script:#17705A;--exercises:#7D3BA0;--exams:#9A5200;--formulasFill:#FBE6E9;--slidesFill:#E3EDFB;--scriptFill:#DFF2EC;--exercisesFill:#F1E6F7;--examsFill:#FBEBDA;--hit:#FFE27A;--hitText:#17202A;--desk:#D5DBE1}
+.t-dark{--bar:#0C1116;--barText:#F1F4F7;--barSoft:#27323D;--bg:#12181E;--panel:#1A222A;--line:#37434F;--text:#EEF2F5;--soft:#A9B5C1;--accent:#C9D6E3;--onAccent:#0C1116;--pick:#2C3843;--formulas:#FF9AA5;--slides:#8FC0FF;--script:#7FD6BC;--exercises:#D9A8F5;--exams:#F2B56B;--formulasFill:#4A2229;--slidesFill:#1E3554;--scriptFill:#1B4036;--exercisesFill:#3D2A4C;--examsFill:#4A3416;--hit:#FFD84D;--hitText:#17202A;--desk:#0C1116}
+.p-light{--page:#FFFFFF;--ink:#17202A;--inkSoft:#51606F}
+.p-dark{--page:#232B33;--ink:#EEF2F5;--inkSoft:#A9B5C1}
+</style>
+</helmet>
+<div class="{{themeClass}}" style="width: 1280px; height: 800px; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; background: var(--bg); color: var(--text); font-family: 'Atkinson Hyperlegible', system-ui, sans-serif; font-size: 16px; line-height: 1.4">
+
+<header style="flex: none; height: 60px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; gap: 12px; background: var(--bar); color: var(--barText)">
+<button onClick="{{toggleMenu}}" aria-label="Show or hide the menu" style="width: 46px; height: 46px; border: 0; border-radius: 8px; background: var(--barSoft); color: inherit; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 5h16M3 11h16M3 17h16"></path></svg></button>
+<h1 style="margin: 0; font-size: 20px; font-weight: 700">Signal Processing</h1>
+<div style="flex-grow: 1"></div>
+<sc-if value="{{isSettings}}" hint-placeholder-val="{{ false }}">
+<button onClick="{{closeSettings}}" style="height: 46px; padding: 0 18px; border: 0; border-radius: 8px; background: var(--barSoft); color: inherit; font: inherit">Back to search</button>
+</sc-if>
+</header>
+
+<div style="flex: 1 1 0; min-height: 0; display: flex">
+
+<sc-if value="{{menuOpen}}" hint-placeholder-val="{{ false }}">
+<nav aria-label="Projects and PDFs" style="flex: none; width: 264px; box-sizing: border-box; padding: 16px 12px; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; background: var(--panel); border-right: 1px solid var(--line)">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<h2 style="margin: 0 8px 4px; font-size: 15px; color: var(--soft)">Projects</h2>
+<button aria-current="true" style="min-height: 44px; padding: 0 12px; border: 0; border-radius: 8px; text-align: left; font: inherit; font-weight: 700; background: var(--pick); color: var(--text)">Signal Processing</button>
+<button style="min-height: 44px; padding: 0 12px; border: 0; border-radius: 8px; text-align: left; font: inherit; background: transparent; color: var(--text)">Machine Learning</button>
+<button style="min-height: 44px; padding: 0 12px; border: 0; border-radius: 8px; text-align: left; font: inherit; background: transparent; color: var(--accent)">New project</button>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px; border-top: 1px solid var(--line); padding-top: 16px">
+<h2 style="margin: 0 8px 4px; font-size: 15px; color: var(--soft)">PDFs in this project</h2>
+<sc-for list="{{files}}" as="f" hint-placeholder-count="5">
+<button onClick="{{f.open}}" style="min-height: 54px; padding: 5px 4px; border: 0; border-radius: 8px; text-align: left; font: inherit; background: transparent; color: var(--text); display: flex; flex-direction: column; justify-content: center"><span style="{{f.nameStyle}}">{{f.name}}</span><span style="padding-left: 13px; font-size: 14px; color: var(--soft)">{{f.label}}</span></button>
+</sc-for>
+</div>
+<a href="Files.dc.html" style="min-height: 46px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border: 1px solid var(--accent); border-radius: 8px; color: var(--accent); text-decoration: none">Add or label PDFs</a>
+<button onClick="{{openSettings}}" style="min-height: 46px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--text); font: inherit">Settings</button>
+</nav>
+</sc-if>
+
+<sc-if value="{{isSearch}}" hint-placeholder-val="{{ true }}">
+<section aria-label="Search" style="flex: none; width: 388px; box-sizing: border-box; display: flex; flex-direction: column; background: var(--panel); border-right: 1px solid var(--line)">
+<div style="padding: 14px 14px 10px; display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid var(--line)">
+<div style="display: flex; gap: 8px">
+<input aria-label="Search in all PDFs" value="{{query}}" onChange="{{typeQuery}}" style="flex: 1 1 0; min-width: 0; height: 50px; box-sizing: border-box; padding: 0 14px; border: 2px solid var(--accent); border-radius: 8px; background: var(--panel); color: var(--text); font: inherit; font-size: 18px">
+<sc-if value="{{liveSearch}}" hint-placeholder-val="{{ true }}"><button onClick="{{clearQuery}}" style="height: 50px; padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--text); font: inherit">Clear</button></sc-if>
+<sc-if value="{{buttonSearch}}" hint-placeholder-val="{{ false }}"><button onClick="{{runSearch}}" style="height: 50px; padding: 0 16px; border: 0; border-radius: 8px; background: var(--accent); color: var(--onAccent); font: inherit">Search</button></sc-if>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{chips}}" as="c" hint-placeholder-count="6">
+<button onClick="{{c.pick}}" aria-pressed="{{c.on}}" style="{{c.style}}">{{c.name}}</button>
+</sc-for>
+</div>
+<div style="display: flex; justify-content: space-between; font-size: 15px; color: var(--soft)"><span>{{countText}}</span><span>{{engineName}}</span></div>
+</div>
+<div style="flex: 1 1 0; min-height: 0; overflow-y: auto">
+<sc-if value="{{showAnswer}}" hint-placeholder-val="{{ false }}">
+<section aria-label="Written answer" style="padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; background: var(--bg); border-bottom: 1px solid var(--line)">
+<p style="margin: 0">When a signal is sampled too slowly, a frequency above fs/2 appears as a lower one. A low-pass filter before the converter prevents it.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 8px"><sc-for list="{{sources}}" as="o" hint-placeholder-count="2"><button onClick="{{o.open}}" style="{{o.style}}">{{o.text}}</button></sc-for></div>
+<p style="margin: 0; font-size: 14px; color: var(--soft)">Written from these pages. Check them before you use it.</p>
+</section>
+</sc-if>
+<sc-for list="{{results}}" as="r" hint-placeholder-count="5">
+<button onClick="{{r.open}}" aria-pressed="{{r.on}}" style="{{r.style}}">
+<span style="display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%"><span style="{{r.nameStyle}}">{{r.file}}</span><span style="white-space: nowrap">Page {{r.page}}</span></span>
+<span style="font-size: 14px; color: var(--soft)">{{r.note}}</span>
+<span style="font-size: 15px">{{r.pre}}<mark style="background: var(--hit); color: var(--hitText); border-radius: 3px; padding: 0 2px">{{r.hit}}</mark>{{r.post}}</span>
+</button>
+</sc-for>
+<sc-if value="{{empty}}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; padding: 24px 16px; color: var(--soft)">No page found. Check the spelling, choose another label, or change the search engine in the settings.</p>
+</sc-if>
+</div>
+<button style="flex: none; min-height: 50px; padding: 0 14px; border: 0; border-top: 1px solid var(--line); background: transparent; color: var(--accent); font: inherit; text-align: left">Look up on Wikipedia (needs WLAN)</button>
+</section>
+
+<section aria-label="PDF viewer" style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; background: var(--desk)">
+<div style="flex: none; display: flex; gap: 4px; padding: 8px 8px 0; overflow-x: auto; background: var(--bg)">
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="3">
+<div style="{{t.style}}"><button onClick="{{t.pick}}" aria-pressed="{{t.on}}" style="height: 46px; padding: 0 4px 0 14px; border: 0; background: transparent; color: inherit; font: inherit; font-size: 15px; white-space: nowrap; max-width: 170px; overflow: hidden; text-overflow: ellipsis">{{t.name}}</button><button onClick="{{t.close}}" aria-label="{{t.closeLabel}}" style="width: 44px; height: 46px; border: 0; background: transparent; color: inherit; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 14 14" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"></path></svg></button></div>
+</sc-for>
+</div>
+<sc-if value="{{hasPage}}" hint-placeholder-val="{{ true }}">
+<div style="flex: none; height: 54px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; gap: 8px; background: var(--panel); border-bottom: 1px solid var(--line); white-space: nowrap; font-size: 15px">
+<span>Page {{page.page}} of {{page.total}}</span>
+<div style="flex-grow: 1"></div>
+<button onClick="{{prevResult}}" style="height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--text); font: inherit">Previous hit</button>
+<button onClick="{{nextResult}}" style="height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--text); font: inherit">Next hit</button>
+<button onClick="{{zoomOut}}" aria-label="Zoom out" style="width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--text); font: inherit; font-size: 20px">−</button>
+<button onClick="{{zoomIn}}" aria-label="Zoom in" style="width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--text); font: inherit; font-size: 20px">+</button>
+<button onClick="{{toggleMark}}" aria-pressed="{{marked}}" style="{{markStyle}}">{{markText}}</button>
+</div>
+<div style="flex: 1 1 0; min-height: 0; overflow: auto; padding: 20px">
+<article class="{{pageClass}}" style="{{pageStyle}}">
+<p style="margin: 0; font-size: 0.8em; color: var(--inkSoft)">{{page.file}}</p>
+<h2 style="margin: 0; font-size: 1.6em; line-height: 1.2">{{page.title}}</h2>
+<p style="margin: 0">{{page.pre}}<mark style="background: #FFE27A; color: #17202A; border-radius: 3px; padding: 0 2px">{{page.hit}}</mark>{{page.post}}</p>
+<p style="margin: 0; padding: 0.4em 0; text-align: center; font-family: 'Times New Roman', serif; font-style: italic; font-size: 1.5em">{{page.formula}}</p>
+<sc-if value="{{page.fig}}" hint-placeholder-val="{{ true }}">
+<svg role="img" aria-label="A fast wave sampled too slowly looks like a slow wave" viewBox="0 0 600 170" style="width: 100%; height: auto"><path d="M20 85H580" stroke="var(--inkSoft)" stroke-width="1"></path><path d="{{fast}}" fill="none" stroke="var(--inkSoft)" stroke-width="1.5"></path><path d="{{slow}}" fill="none" stroke="#D9791A" stroke-width="3"></path><sc-for list="{{dots}}" as="d" hint-placeholder-count="10"><circle cx="{{d.x}}" cy="{{d.y}}" r="5" fill="#D9791A"></circle></sc-for></svg>
+</sc-if>
+<p style="margin: 0">{{page.after}}</p>
+</article>
+</div>
+</sc-if>
+<sc-if value="{{noPage}}" hint-placeholder-val="{{ false }}">
+<p style="margin: auto; padding: 24px; color: var(--text)">Tap a search result to open its page here.</p>
+</sc-if>
+</section>
+</sc-if>
+
+<sc-if value="{{isSettings}}" hint-placeholder-val="{{ false }}">
+<main style="flex: 1 1 0; min-width: 0; box-sizing: border-box; padding: 24px 32px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px; align-content: start; overflow-y: auto; background: var(--panel)">
+<div style="display: flex; flex-direction: column; gap: 24px">
+<section style="display: flex; flex-direction: column; gap: 8px">
+<h2 style="margin: 0; font-size: 20px">Search engine for this project</h2>
+<sc-for list="{{engines}}" as="e" hint-placeholder-count="3">
+<button onClick="{{e.pick}}" aria-pressed="{{e.on}}" style="{{e.style}}"><span style="font-weight: 700">{{e.name}}</span><span style="font-size: 15px; color: var(--soft)">{{e.text}}</span></button>
+</sc-for>
+</section>
+<section style="display: flex; flex-direction: column; gap: 8px">
+<h2 style="margin: 0; font-size: 20px">Synonym list</h2>
+<p style="margin: 0; font-size: 15px; color: var(--soft)">aliasing = foldover, spectral folding</p>
+<button style="align-self: flex-start; height: 46px; padding: 0 16px; border: 1px solid var(--accent); border-radius: 8px; background: transparent; color: var(--accent); font: inherit">Edit synonyms</button>
+</section>
+</div>
+<div style="display: flex; flex-direction: column; gap: 24px">
+<section style="display: flex; flex-direction: column; gap: 8px">
+<h2 style="margin: 0; font-size: 20px">Which label comes first</h2>
+<p style="margin: 0; font-size: 15px; color: var(--soft)">Higher labels get bonus points. A much better hit can still win.</p>
+<sc-for list="{{ranks}}" as="k" hint-placeholder-count="5">
+<div style="display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--line); padding: 2px 0"><span style="flex-grow: 1">{{k.pos}}. {{k.name}}</span><button onClick="{{k.up}}" aria-label="{{k.upLabel}}" style="height: 44px; padding: 0 14px; border: 0; background: transparent; color: var(--accent); font: inherit">Up</button><button onClick="{{k.down}}" aria-label="{{k.downLabel}}" style="height: 44px; padding: 0 14px; border: 0; background: transparent; color: var(--accent); font: inherit">Down</button></div>
+</sc-for>
+</section>
+<section style="display: flex; flex-direction: column; gap: 10px">
+<h2 style="margin: 0; font-size: 20px">Appearance</h2>
+<div style="display: flex; gap: 8px"><button onClick="{{setLight}}" aria-pressed="{{isLight}}" style="{{lightStyle}}">Light</button><button onClick="{{setDark}}" aria-pressed="{{isDark}}" style="{{darkStyle}}">Dark</button></div>
+<label style="display: flex; align-items: center; gap: 12px; min-height: 44px"><input type="checkbox" checked="{{darkPages}}" onChange="{{togglePages}}" style="width: 22px; height: 22px">Dark PDF pages in dark mode</label>
+</section>
+</div>
+</main>
+</sc-if>
+</div>
+
+<sc-if value="{{keyboard}}" hint-placeholder-val="{{ false }}">
+<div aria-hidden="true" style="flex: none; box-sizing: border-box; height: 300px; padding: 14px 60px; display: flex; flex-direction: column; gap: 8px; background: var(--line)">
+<sc-for list="{{keyRows}}" as="row" hint-placeholder-count="4">
+<div style="flex: 1 1 0; display: flex; gap: 8px"><sc-for list="{{row.keys}}" as="key" hint-placeholder-count="10"><div style="{{key.style}}">{{key.t}}</div></sc-for></div>
+</sc-for>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"startDark":{"editor":"boolean","default":false},"startMenu":{"editor":"boolean","default":false},"startScreen":{"editor":"enum","options":["search","settings"],"default":"search"},"startEngine":{"editor":"int","min":1,"max":4,"default":2},"keyboard":{"editor":"boolean","default":false},"$preview":{"width":1280,"height":800}}'>
+const LABELS = ['Formulas', 'Slides', 'Script', 'Exercises', 'Exams'];
+const ENGINES = [
+  { name: 'OCR search', text: 'Finds your exact words in all pages, also in scanned ones.' },
+  { name: 'Synonym search', text: 'Also finds the words from your own synonym list.' },
+  { name: 'RAG search, PDF pages only', text: 'Finds pages with the same meaning and shows them.' },
+  { name: 'Full RAG search, written answer', text: 'Writes a short answer with links to the pages. Slower.' }
+];
+const color = (label) => 'var(--' + label.toLowerCase() + ')';
+const fill = (label) => 'var(--' + label.toLowerCase() + 'Fill)';
+const HITS = [
+  { id: 'f', file: 'Formula Sheet', label: 'Formulas', page: 2, total: 4, level: 0, title: 'Sampling', pre: 'If the condition below is broken, ', hit: 'aliasing', post: ' occurs.', formula: 'fs > 2 · fmax', after: 'fs is the sampling rate, fmax the highest frequency in the signal.' },
+  { id: 's', file: '03 Sampling and Reconstruction', label: 'Slides', page: 14, total: 48, level: 0, title: 'What happens when we sample too slowly?', pre: '', hit: 'Aliasing', post: ': a frequency above fs/2 appears as a lower frequency.', formula: 'falias = | f − k · fs |', after: 'Grey: the real signal. Orange: what the samples show.', fig: true },
+  { id: 'c', file: 'Lecture Script', label: 'Script', page: 87, total: 212, level: 1, title: '4.3 Spectrum of a sampled signal', pre: 'This effect is also called ', hit: 'foldover', post: ', because the spectrum is mirrored at fs/2.', formula: 'Xs(f) = fs · Σ X(f − k · fs)', after: 'The copies of the spectrum overlap as soon as the signal contains frequencies above fs/2.', fig: true },
+  { id: 'c2', file: 'Lecture Script', label: 'Script', page: 91, total: 212, level: 0, title: '4.4 Filter before the converter', pre: 'The anti-', hit: 'aliasing', post: ' filter removes everything above fs/2 before sampling.', formula: 'fcut ≤ fs / 2', after: 'A real filter is not infinitely steep, so the sampling rate is chosen higher than the minimum.' },
+  { id: 'x', file: 'Exercise 03', label: 'Exercises', page: 1, total: 3, level: 2, title: 'Exercise 3.1', pre: 'A 7 kHz tone is sampled at 10 kHz. ', hit: 'Which frequency appears', post: ' in the output?', formula: '| 7 kHz − 10 kHz | = 3 kHz', after: 'Draw the spectrum from 0 to 10 kHz.' },
+  { id: 'e', file: 'Exam 2025', label: 'Exams', page: 4, total: 12, level: 0, title: 'Question 5', pre: 'Explain why an anti-', hit: 'aliasing', post: ' filter is placed before the converter.', formula: 'fs = 48 kHz', after: 'Give the highest cut-off frequency that is allowed.' }
+];
+const wave = (cycles, sign) => { let p = ''; for (let i = 0; i <= 280; i++) { const t = i / 280; p += (i ? 'L' : 'M') + (20 + 560 * t).toFixed(1) + ' ' + (85 - sign * 62 * Math.sin(2 * Math.PI * cycles * t)).toFixed(1); } return p; };
+const FAST = wave(7, 1), SLOW = wave(3, -1);
+const DOTS = Array.from({ length: 11 }, (_, i) => ({ x: 20 + 56 * i, y: 85 - 62 * Math.sin(2 * Math.PI * 7 * i / 10) }));
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { menu: null, screen: null, dark: null, darkPages: false, query: 'aliasing', sent: 'aliasing', filter: 'All', engine: null, order: LABELS.slice(), tabs: ['s', 'f', 'e'], active: 's', zoom: 1, marks: { f: true } };
+  }
+  openHit(id) {
+    const file = HITS.find((h) => h.id === id).file;
+    this.setState((s) => {
+      const at = s.tabs.findIndex((t) => HITS.find((h) => h.id === t).file === file);
+      const tabs = s.tabs.slice();
+      if (at < 0) tabs.push(id); else tabs[at] = id;
+      return { tabs, active: id, screen: 'search' };
+    });
+  }
+  closeTab(id) {
+    this.setState((s) => {
+      const i = s.tabs.indexOf(id);
+      const tabs = s.tabs.filter((t) => t !== id);
+      return { tabs, active: s.active === id ? (tabs[Math.max(0, i - 1)] || null) : s.active };
+    });
+  }
+  move(i, d) {
+    this.setState((s) => {
+      const o = s.order.slice(), j = i + d;
+      if (j < 0 || j >= o.length) return {};
+      [o[i], o[j]] = [o[j], o[i]];
+      return { order: o };
+    });
+  }
+  renderVals() {
+    const p = this.props;
+    const s = { ...this.state, menu: this.state.menu ?? !!p.startMenu, screen: this.state.screen ?? (p.startScreen || 'search'), dark: this.state.dark ?? !!p.startDark, engine: this.state.engine ?? (p.startEngine || 2) - 1 };
+    const pill = (on, tint) => 'height: 44px; padding: 0 13px; border-radius: 8px; font: inherit; font-size: 15px; border: 1px solid ' + (on || tint ? (tint || 'var(--accent)') : 'var(--line)') + '; background: ' + (on ? (tint || 'var(--accent)') : 'transparent') + '; color: ' + (on ? 'var(--onAccent)' : (tint || 'var(--text)'));
+    const live = s.engine < 2;
+    const q = (live ? s.query : s.sent).trim().toLowerCase();
+    const found = q.length > 2 && 'aliasing'.startsWith(q)
+      ? HITS.filter((h) => h.level <= s.engine && (s.filter === 'All' || h.label === s.filter)).sort((a, b) => s.order.indexOf(a.label) - s.order.indexOf(b.label)) : [];
+    const page = HITS.find((h) => h.id === s.active) || null;
+    const nameStyle = (h) => 'align-self: flex-start; box-sizing: border-box; padding: 2px 11px; border: 2px solid ' + color(h.label) + '; border-radius: 16px; background: ' + fill(h.label) + '; color: var(--text); font-weight: 700';
+    const step = (d) => () => { if (!found.length) return; const i = found.findIndex((h) => h.id === s.active); this.openHit(found[i < 0 ? 0 : (i + d + found.length) % found.length].id); };
+    const why = (h) => h.level === 1 ? h.label + ', found by synonym' : h.level === 2 ? h.label + ', found by meaning' : h.label;
+    const seen = {};
+    const marked = !!(page && s.marks[page.id]);
+    const key = (t, w) => ({ t, style: 'flex: ' + (w || 1) + ' 1 0; border-radius: 7px; background: var(--panel); color: var(--text); display: flex; align-items: center; justify-content: center; font-size: 20px' });
+    return {
+      themeClass: s.dark ? 't-dark' : 't-light',
+      pageClass: s.dark && s.darkPages ? 'p-dark' : 'p-light',
+      menuOpen: s.menu, isSearch: s.screen === 'search', isSettings: s.screen === 'settings', keyboard: !!this.props.keyboard,
+      toggleMenu: () => this.setState({ menu: !s.menu }),
+      openSettings: () => this.setState({ screen: 'settings', menu: false }), closeSettings: () => this.setState({ screen: 'search' }),
+      query: s.query, typeQuery: (e) => this.setState({ query: e.target.value }), clearQuery: () => this.setState({ query: '' }),
+      liveSearch: live, buttonSearch: !live, runSearch: () => this.setState({ sent: s.query }),
+      showAnswer: s.engine === 3 && found.length > 0,
+      sources: ['s', 'c2'].map((id) => { const h = HITS.find((x) => x.id === id); return { text: h.file + ', page ' + h.page, open: () => this.openHit(id), style: 'min-height: 44px; padding: 6px 14px; border: 2px solid ' + color(h.label) + '; border-radius: 22px; background: ' + fill(h.label) + '; color: var(--text); font: inherit; font-size: 15px; text-align: left' }; }),
+      chips: ['All'].concat(s.order).map((name) => ({ name, on: s.filter === name, style: pill(s.filter === name, name === 'All' ? '' : color(name)), pick: () => this.setState({ filter: name }) })),
+      results: found.map((h) => ({ ...h, note: why(h), nameStyle: nameStyle(h), on: h.id === s.active, open: () => this.openHit(h.id), style: 'width: 100%; box-sizing: border-box; padding: 12px 16px; border: 0; border-bottom: 1px solid var(--line); text-align: left; font: inherit; color: var(--text); display: flex; flex-direction: column; gap: 3px; background: ' + (h.id === s.active ? 'var(--pick)' : 'transparent') })),
+      empty: !found.length, countText: found.length + (found.length === 1 ? ' hit' : ' hits'), engineName: ENGINES[s.engine].name,
+      files: HITS.filter((h) => !seen[h.file] && (seen[h.file] = true)).map((h) => ({ name: h.file, label: h.label, nameStyle: nameStyle(h), open: () => this.openHit(h.id) })),
+      tabs: s.tabs.map((id) => { const h = HITS.find((x) => x.id === id), on = id === s.active; return { name: h.file, on, closeLabel: 'Close ' + h.file, pick: () => this.setState({ active: id }), close: () => this.closeTab(id), style: 'flex: none; display: flex; align-items: center; border-radius: 8px 8px 0 0; border-top: 4px solid ' + color(h.label) + '; background: ' + (on ? 'var(--panel)' : 'transparent') + '; color: ' + (on ? 'var(--text)' : 'var(--soft)') + '; font-weight: ' + (on ? 700 : 400) }; }),
+      page: page || {}, hasPage: !!page, noPage: !page,
+      prevResult: step(-1), nextResult: step(1),
+      zoomIn: () => this.setState({ zoom: Math.min(1.6, s.zoom + 0.15) }), zoomOut: () => this.setState({ zoom: Math.max(0.7, s.zoom - 0.15) }),
+      pageStyle: 'box-sizing: border-box; width: ' + Math.round(600 * s.zoom) + 'px; max-width: ' + (s.zoom > 1 ? 'none' : '100%') + '; min-height: ' + Math.round(560 * s.zoom) + 'px; margin: 0 auto; padding: 2.4em; display: flex; flex-direction: column; gap: 1.1em; font-size: ' + (17 * s.zoom).toFixed(1) + 'px; background: var(--page); color: var(--ink)',
+      marked, markText: marked ? 'Bookmarked' : 'Bookmark', markStyle: pill(marked),
+      toggleMark: () => this.setState({ marks: { ...s.marks, [page.id]: !marked } }),
+      fast: FAST, slow: SLOW, dots: DOTS,
+      engines: ENGINES.map((e, i) => ({ ...e, on: i === s.engine, pick: () => this.setState({ engine: i, sent: s.query }), style: 'width: 100%; box-sizing: border-box; padding: 12px 16px; border-radius: 8px; text-align: left; font: inherit; color: var(--text); display: flex; flex-direction: column; gap: 2px; border: 2px solid ' + (i === s.engine ? 'var(--accent)' : 'var(--line)') + '; background: ' + (i === s.engine ? 'var(--pick)' : 'transparent') })),
+      ranks: s.order.map((name, i) => ({ name, pos: i + 1, up: () => this.move(i, -1), down: () => this.move(i, 1), upLabel: 'Move ' + name + ' up', downLabel: 'Move ' + name + ' down' })),
+      isLight: !s.dark, isDark: s.dark, lightStyle: pill(!s.dark), darkStyle: pill(s.dark),
+      setLight: () => this.setState({ dark: false }), setDark: () => this.setState({ dark: true }),
+      darkPages: s.darkPages, togglePages: () => this.setState({ darkPages: !s.darkPages }),
+      keyRows: ['qwertzuiop', 'asdfghjkl', 'yxcvbnm'].map((r) => ({ keys: r.split('').map((c) => key(c)) })).concat([{ keys: [key('123', 1.5), key('', 6), key('Search', 2)] }])
+    };
+  }
+}
+</script>
+</body>
+</html>

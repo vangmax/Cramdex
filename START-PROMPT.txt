@@ -1,0 +1,1 @@
+Read CLAUDE.md and REQUIREMENTS.md, and look at all images in ui/screenshots. Then make a short plan for phase 1 only and ask me everything that is unclear. Do not write code before I say OK. I test on my own Samsung Galaxy Tab S9, connected by USB. Explain every step that I have to do on the PC or the tablet.

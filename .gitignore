@@ -1,0 +1,17 @@
+# Android / Gradle
+.gradle/
+build/
+*.apk
+*.aab
+local.properties
+.idea/
+*.iml
+.externalNativeBuild/
+.cxx/
+
+# Owner test PDFs (private)
+test-pdfs/
+
+# Models (downloaded at runtime)
+*.litertlm
+*.task
