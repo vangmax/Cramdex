@@ -36,7 +36,12 @@ class ExamPdfApp : Application() {
         val engines = listOf("Android PdfRenderer" to PdfRendererEngine(), "PDFium" to pdfiumEngine)
         database.pdfs().getAll(projectId).filter { it.storedName != null }.forEach { pdf ->
             val file = File(filesDir, "projects/$projectId/pdfs/${pdf.storedName}")
-            engines.forEach { (name, engine) -> report(EngineBenchmark.run(name, engine, file).copy(pdf = pdf.displayName)) }
+            engines.forEach { (name, engine) ->
+                val r = EngineBenchmark.run(name, engine, file).copy(pdf = pdf.displayName)
+                // Also to the log, so that all rows can be read from a PC (adb logcat -s PdfTest).
+                android.util.Log.i("PdfTest", "${file.length()}\t$r")
+                report(r)
+            }
         }
     }
 
