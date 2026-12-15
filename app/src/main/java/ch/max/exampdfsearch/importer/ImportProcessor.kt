@@ -6,6 +6,7 @@ import android.net.Uri
 import ch.max.exampdfsearch.data.AppDatabase
 import ch.max.exampdfsearch.data.PdfFileEntity
 import ch.max.exampdfsearch.data.PdfStatus
+import ch.max.exampdfsearch.pdf.PdfiumEngine
 import java.io.File
 import java.io.IOException
 import java.security.DigestInputStream
@@ -22,7 +23,7 @@ class ImportProcessor(
     private val context: Context,
     private val db: AppDatabase,
     private val filesDir: File,
-    private val probe: PdfProbe = PdfRendererProbe(),
+    private val probe: PdfProbe = EngineProbe(PdfiumEngine(context)),
 ) {
     /** Handles every waiting PDF of the project. Returns how many were handled. */
     suspend fun processProject(projectId: Long): Int {

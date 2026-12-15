@@ -36,5 +36,7 @@ Apk size with PDFium: 57.7 MB (debug build, all CPU types).
 Slide decks like `Course_Slides_Lecturer_2025_01_blank.pdf` contain only images (56 images, 0 fonts, 28 pages). Both libraries find only the page number on these slides.
 Searching them needs text recognition (OCR) in phase 2. The LaTeX PDFs and the script have a full text layer in both libraries.
 
-## Recommendation
-Use **PDFium** (B). It is as fast as the built-in renderer, and it is the only one that gives positions for highlighting. Remove the built-in renderer after the decision.
+## Decision (2026-12-15)
+The owner chose **PDFium**. It is as fast as the built-in renderer, and it is the only one that gives positions for highlighting.
+The built-in renderer, the test screen and the benchmark code were removed. The viewer and the import (page count, "damaged", "password") all use PDFium through `PdfEngine`.
+The test raw data are not kept in the app; the table above is the record.

@@ -1,9 +1,8 @@
 package ch.max.exampdfsearch.importer
 
-import android.graphics.pdf.PdfRenderer
-import android.os.ParcelFileDescriptor
+import ch.max.exampdfsearch.pdf.PdfEngine
+import io.legere.pdfiumandroid.api.PdfPasswordException
 import java.io.File
-import java.io.IOException
 
 sealed interface ProbeResult {
     data class Ok(val pageCount: Int) : ProbeResult
@@ -16,17 +15,14 @@ fun interface PdfProbe {
     fun probe(file: File): ProbeResult
 }
 
-/** First implementation with the PDF renderer of Android. Replaced if the PDF library test (phase 1) chooses another one. */
-class PdfRendererProbe : PdfProbe {
+/** Uses the same PDF library as the viewer, so "ready" means the viewer can open it. */
+class EngineProbe(private val engine: PdfEngine) : PdfProbe {
     override fun probe(file: File): ProbeResult = try {
-        ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
-            PdfRenderer(fd).use { if (it.pageCount > 0) ProbeResult.Ok(it.pageCount) else ProbeResult.Damaged }
-        }
-    } catch (e: SecurityException) {
+        engine.open(file).use { if (it.pageCount > 0) ProbeResult.Ok(it.pageCount) else ProbeResult.Damaged }
+    } catch (e: PdfPasswordException) {
         ProbeResult.PasswordProtected
-    } catch (e: IOException) {
-        ProbeResult.Damaged
-    } catch (e: IllegalArgumentException) {
+    } catch (e: Throwable) {
+        // A file that PDFium cannot read can fail in different ways; none of them may stop the import (I7).
         ProbeResult.Damaged
     }
 }
