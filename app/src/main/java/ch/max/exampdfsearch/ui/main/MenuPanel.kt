@@ -1,0 +1,105 @@
+package ch.max.exampdfsearch.ui.main
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import ch.max.exampdfsearch.ui.components.AppButton
+import ch.max.exampdfsearch.ui.components.NameBox
+import ch.max.exampdfsearch.ui.theme.AppText
+import ch.max.exampdfsearch.ui.theme.Theme
+
+/** Menu, 264 dp wide (screenshot 2): projects, PDFs of the project, "Add or label PDFs", Settings. */
+@Composable
+fun MenuPanel(
+    projects: List<String>,
+    currentProject: String,
+    pdfs: List<DemoPdf>,
+    onOpenPdf: (DemoPdf) -> Unit,
+    onAddOrLabel: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val c = Theme.colors
+    Row(modifier.width(264.dp).fillMaxHeight().background(c.panel)) {
+        Column(
+            Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                SectionTitle("Projects")
+                projects.forEach { p ->
+                    val current = p == currentProject
+                    MenuRow(p, current, onClick = {})
+                }
+                Box(
+                    Modifier.fillMaxWidth().defaultMinSize(minHeight = 44.dp).clip(RoundedCornerShape(8.dp))
+                        .clickable(role = Role.Button) {}.padding(horizontal = 12.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) { Text("New project", style = AppText.body, color = c.accent) }
+            }
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
+                Box(Modifier.padding(top = 12.dp)) { SectionTitle("PDFs in this project") }
+                pdfs.forEach { pdf ->
+                    Column(
+                        Modifier.fillMaxWidth().defaultMinSize(minHeight = 54.dp).clip(RoundedCornerShape(8.dp))
+                            .clickable(role = Role.Button) { onOpenPdf(pdf) }.padding(horizontal = 4.dp, vertical = 5.dp),
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        NameBox(pdf.name, pdf.palette)
+                        Text(pdf.labelName ?: "No label yet", style = AppText.note, color = c.soft, modifier = Modifier.padding(start = 13.dp))
+                    }
+                }
+            }
+            AppButton(
+                "Add or label PDFs", onAddOrLabel, c.accent, Modifier.fillMaxWidth(),
+                border = c.accent, minHeight = 46.dp, style = AppText.body,
+            )
+            Column {
+                AppButton(
+                    "Settings", {}, c.text, Modifier.fillMaxWidth(),
+                    enabled = false, border = c.line, minHeight = 46.dp, style = AppText.body,
+                )
+                Text("Comes in a later version", style = AppText.note, color = c.soft, modifier = Modifier.padding(start = 4.dp, top = 4.dp))
+            }
+        }
+        Box(Modifier.width(1.dp).fillMaxHeight().background(c.line))
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(text, style = AppText.small.copy(fontWeight = FontWeight.Bold), color = Theme.colors.soft, modifier = Modifier.padding(horizontal = 8.dp, vertical = 0.dp).padding(bottom = 4.dp))
+}
+
+@Composable
+private fun MenuRow(text: String, current: Boolean, onClick: () -> Unit) {
+    val c = Theme.colors
+    Box(
+        Modifier.fillMaxWidth().defaultMinSize(minHeight = 44.dp).clip(RoundedCornerShape(8.dp))
+            .background(if (current) c.pick else androidx.compose.ui.graphics.Color.Transparent)
+            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Text(text, style = if (current) AppText.bodyBold else AppText.body, color = c.text)
+    }
+}
