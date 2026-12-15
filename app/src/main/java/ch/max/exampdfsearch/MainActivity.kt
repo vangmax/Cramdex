@@ -14,7 +14,10 @@ import ch.max.exampdfsearch.ui.theme.AppTheme
 
 class MainActivity : ComponentActivity() {
     private val viewModel: MainViewModel by viewModels {
-        viewModelFactory { initializer { MainViewModel((application as ExamPdfApp).projectRepository) } }
+        viewModelFactory { initializer {
+            val app = application as ExamPdfApp
+            MainViewModel(app.projectRepository, app.importRepository, app.importController)
+        } }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

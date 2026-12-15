@@ -1,5 +1,8 @@
 package ch.max.exampdfsearch.ui.main
 
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.shrinkHorizontally
@@ -21,13 +24,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ch.max.exampdfsearch.ui.components.AppButton
+import ch.max.exampdfsearch.ui.files.FilesScreen
+import ch.max.exampdfsearch.ui.theme.AppText
 import ch.max.exampdfsearch.ui.theme.Theme
 
 private sealed interface ProjectDialog {
     data object New : ProjectDialog
     data class Rename(val project: ProjectUi) : ProjectDialog
     data class Delete(val project: ProjectUi) : ProjectDialog
+    data class RenamePdf(val pdf: FilePdfUi) : ProjectDialog
 }
 
 /**
@@ -41,8 +49,16 @@ fun MainScreen(vm: MainViewModel) {
     val current by vm.currentProject.collectAsStateWithLifecycle()
     val labels by vm.labels.collectAsStateWithLifecycle()
     val pdfs by vm.pdfs.collectAsStateWithLifecycle()
+    val files by vm.files.collectAsStateWithLifecycle()
+    val selectedFolderId by vm.selectedFolderId.collectAsStateWithLifecycle()
+    val importMessage by vm.importMessage.collectAsStateWithLifecycle()
+
+    val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> if (uri != null) vm.importFolder(uri) }
+    val pickFiles = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> if (uris.isNotEmpty()) vm.importFiles(uris) }
 
     var menuOpen by rememberSaveable { mutableStateOf(false) }
+    var showFiles by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = showFiles) { showFiles = false }
     var dialog by remember { mutableStateOf<ProjectDialog?>(null) }
 
     // First start: no project yet, so open the menu where "New project" is.
@@ -50,6 +66,21 @@ fun MainScreen(vm: MainViewModel) {
     LaunchedEffect(noProjects) { if (noProjects) menuOpen = true }
 
     Column(Modifier.fillMaxSize().background(c.bar).windowInsetsPadding(WindowInsets.statusBars)) {
+        if (showFiles) {
+            TopBar(title = current?.name ?: "Exam PDF Search", onMenu = null) {
+                AppButton("Back to search", { showFiles = false }, c.barText, fill = c.barSoft, minHeight = 46.dp, horizontalPadding = 18.dp, style = AppText.body)
+            }
+            FilesScreen(
+                state = files, labels = labels, selectedFolderId = selectedFolderId, message = importMessage,
+                onSelectFolder = vm::selectFolder,
+                onAddFolder = { pickFolder.launch(null) },
+                onAddFiles = { pickFiles.launch(arrayOf("application/pdf")) },
+                onRenamePdf = { dialog = ProjectDialog.RenamePdf(it) },
+                onPdfLabel = vm::setPdfLabel, onFolderLabel = vm::setFolderLabel, onRemovePdf = vm::removePdf,
+                modifier = Modifier.weight(1f).windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars)),
+            )
+            return@Column
+        }
         TopBar(title = current?.name ?: "Exam PDF Search", onMenu = { menuOpen = !menuOpen })
         Row(
             Modifier.weight(1f).fillMaxSize().background(c.bg)
@@ -65,7 +96,7 @@ fun MainScreen(vm: MainViewModel) {
                     onRenameProject = { dialog = ProjectDialog.Rename(it) },
                     onDeleteProject = { dialog = ProjectDialog.Delete(it) },
                     onOpenPdf = { menuOpen = false },
-                    onAddOrLabel = {},
+                    onAddOrLabel = { menuOpen = false; showFiles = true },
                 )
             }
             SearchColumn(labels)
@@ -80,6 +111,7 @@ fun MainScreen(vm: MainViewModel) {
         null -> Unit
         ProjectDialog.New -> NameDialog("New project", "", "Create", { vm.createProject(it); dialog = null }, { dialog = null })
         is ProjectDialog.Rename -> NameDialog("Rename project", d.project.name, "Save", { vm.renameProject(d.project.id, it); dialog = null }, { dialog = null })
+        is ProjectDialog.RenamePdf -> NameDialog("Rename PDF", d.pdf.name, "Save", { vm.renamePdf(d.pdf.id, it); dialog = null }, { dialog = null })
         is ProjectDialog.Delete -> DeleteProjectDialog(d.project.name, { vm.deleteProject(d.project.id); dialog = null }, { dialog = null })
     }
 }
