@@ -25,7 +25,7 @@ import ch.max.exampdfsearch.ui.theme.Theme
  * Tabs and the real PDF view are built in the viewer step.
  */
 @Composable
-fun ViewerPane(modifier: Modifier = Modifier) {
+fun ViewerPane(message: String, modifier: Modifier = Modifier) {
     val c = Theme.colors
     Column(modifier.fillMaxSize().background(c.desk)) {
         Row(
@@ -52,7 +52,7 @@ fun ViewerPane(modifier: Modifier = Modifier) {
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Text("Choose a PDF in the menu to open it here.", style = AppText.body, color = c.text, modifier = Modifier.padding(24.dp))
+            Text(message, style = AppText.body, color = c.text, modifier = Modifier.padding(24.dp))
         }
     }
 }

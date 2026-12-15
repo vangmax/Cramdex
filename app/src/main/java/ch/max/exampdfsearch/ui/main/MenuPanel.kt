@@ -31,10 +31,14 @@ import ch.max.exampdfsearch.ui.theme.Theme
 /** Menu, 264 dp wide (screenshot 2): projects, PDFs of the project, "Add or label PDFs", Settings. */
 @Composable
 fun MenuPanel(
-    projects: List<String>,
-    currentProject: String,
-    pdfs: List<DemoPdf>,
-    onOpenPdf: (DemoPdf) -> Unit,
+    projects: List<ProjectUi>,
+    currentProjectId: Long?,
+    pdfs: List<PdfUi>,
+    onSelectProject: (Long) -> Unit,
+    onNewProject: () -> Unit,
+    onRenameProject: (ProjectUi) -> Unit,
+    onDeleteProject: (ProjectUi) -> Unit,
+    onOpenPdf: (PdfUi) -> Unit,
     onAddOrLabel: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -47,30 +51,39 @@ fun MenuPanel(
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 SectionTitle("Projects")
                 projects.forEach { p ->
-                    val current = p == currentProject
-                    MenuRow(p, current, onClick = {})
+                    val current = p.id == currentProjectId
+                    MenuRow(p.name, current, onClick = { onSelectProject(p.id) })
+                    if (current) {
+                        Row(Modifier.padding(start = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            AppButton("Rename", { onRenameProject(p) }, c.accent, style = AppText.note)
+                            AppButton("Delete", { onDeleteProject(p) }, c.accent, style = AppText.note)
+                        }
+                    }
                 }
                 Box(
                     Modifier.fillMaxWidth().defaultMinSize(minHeight = 44.dp).clip(RoundedCornerShape(8.dp))
-                        .clickable(role = Role.Button) {}.padding(horizontal = 12.dp),
+                        .clickable(role = Role.Button, onClick = onNewProject).padding(horizontal = 12.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) { Text("New project", style = AppText.body, color = c.accent) }
             }
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (currentProjectId != null) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
                 Box(Modifier.padding(top = 12.dp)) { SectionTitle("PDFs in this project") }
+                if (pdfs.isEmpty()) {
+                    Text("No PDFs yet. Use \"Add or label PDFs\".", style = AppText.small, color = c.soft, modifier = Modifier.padding(horizontal = 8.dp))
+                }
                 pdfs.forEach { pdf ->
                     Column(
                         Modifier.fillMaxWidth().defaultMinSize(minHeight = 54.dp).clip(RoundedCornerShape(8.dp))
                             .clickable(role = Role.Button) { onOpenPdf(pdf) }.padding(horizontal = 4.dp, vertical = 5.dp),
                         verticalArrangement = Arrangement.Center,
                     ) {
-                        NameBox(pdf.name, pdf.palette)
-                        Text(pdf.labelName ?: "No label yet", style = AppText.note, color = c.soft, modifier = Modifier.padding(start = 13.dp))
+                        NameBox(pdf.name, pdf.label?.palette)
+                        Text(pdf.label?.name ?: "No label yet", style = AppText.note, color = c.soft, modifier = Modifier.padding(start = 13.dp))
                     }
                 }
             }
-            AppButton(
+            if (currentProjectId != null) AppButton(
                 "Add or label PDFs", onAddOrLabel, c.accent, Modifier.fillMaxWidth(),
                 border = c.accent, minHeight = 46.dp, style = AppText.body,
             )

@@ -1,0 +1,32 @@
+package ch.max.exampdfsearch.data
+
+import android.content.Context
+import androidx.room.Database
+import androidx.room.Room
+import androidx.room.RoomDatabase
+
+/**
+ * Normal tables only. The search index (FTS5, phase 2) goes into a separate database file,
+ * so adding it never needs a migration of these tables.
+ */
+@Database(
+    entities = [
+        ProjectEntity::class, LabelEntity::class, FolderEntity::class,
+        PdfFileEntity::class, OpenTabEntity::class, AppStateEntity::class,
+    ],
+    version = 1,
+    exportSchema = true,
+)
+abstract class AppDatabase : RoomDatabase() {
+    abstract fun projects(): ProjectDao
+    abstract fun labels(): LabelDao
+    abstract fun folders(): FolderDao
+    abstract fun pdfs(): PdfDao
+    abstract fun tabs(): TabDao
+    abstract fun appState(): AppStateDao
+
+    companion object {
+        fun create(context: Context): AppDatabase =
+            Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "app.db").build()
+    }
+}

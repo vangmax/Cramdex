@@ -22,7 +22,6 @@ import androidx.compose.ui.unit.dp
 import ch.max.exampdfsearch.ui.components.AppButton
 import ch.max.exampdfsearch.ui.components.DISABLED_ALPHA
 import ch.max.exampdfsearch.ui.theme.AppText
-import ch.max.exampdfsearch.ui.theme.DefaultLabels
 import ch.max.exampdfsearch.ui.theme.Theme
 
 /**
@@ -30,7 +29,7 @@ import ch.max.exampdfsearch.ui.theme.Theme
  * Phase 1: the layout is final but everything is disabled; search comes in phase 2.
  */
 @Composable
-fun SearchColumn(modifier: Modifier = Modifier) {
+fun SearchColumn(labels: List<LabelUi>, modifier: Modifier = Modifier) {
     val c = Theme.colors
     Row(modifier.width(388.dp).fillMaxHeight().background(c.panel)) {
         Column(Modifier.weight(1f).fillMaxHeight()) {
@@ -48,9 +47,9 @@ fun SearchColumn(modifier: Modifier = Modifier) {
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     AppButton("All", {}, c.onAccent, enabled = false, fill = c.accent, border = c.accent, horizontalPadding = 13.dp)
-                    DefaultLabels.all.forEach { (name, p) ->
-                        val edge = p.forMode(c.isDark).edge
-                        AppButton(name, {}, edge, enabled = false, border = edge, horizontalPadding = 13.dp)
+                    labels.forEach { label ->
+                        val edge = label.palette.forMode(c.isDark).edge
+                        AppButton(label.name, {}, edge, enabled = false, border = edge, horizontalPadding = 13.dp)
                     }
                 }
                 Text("Search comes in the next version", style = AppText.small, color = c.soft)
