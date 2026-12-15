@@ -11,9 +11,9 @@ data class BenchmarkResult(
     val pdf: String,
     val error: String? = null,
     val pages: Int = 0,
-    val openMs: Long = 0,
+    val openMs: Double = 0.0,
     /** Average over the sample pages, page drawn 1280 px wide (about "fit width" on the tablet) and 2560 px wide (zoom 2). */
-    val render1xMs: Long = 0,
+    val render1xMs: Double = 0.0,
     val render2xMs: Double = 0.0,
     /** Average time to read the text with positions of one sample page; null if the library cannot. */
     val textMs: Double? = null,
