@@ -1,0 +1,71 @@
+package ch.max.exampdfsearch.importer
+
+/**
+ * Short display names from long file names (N1 to N4). Pure Kotlin, no Android.
+ *
+ * `SP_HS26_W03_Lecture_Slides_Sampling_and_Reconstruction_v2_final.pdf` becomes `03 Sampling and Reconstruction`
+ * when the other files of the folder start with the same `SP_HS26_..._Lecture_Slides_` words.
+ */
+object DisplayNameMaker {
+    /** Words are only removed as "shared" when the folder has at least this many files (N1.2). */
+    const val MIN_FILES_FOR_SHARED_WORDS = 3
+
+    private val extension = Regex("""\.[A-Za-z0-9]{1,5}$""")
+    private val separators = Regex("""[_\-\s]+""")
+    private val versionWord = Regex("""^(v\d+(\.\d+)*|final|copy|draft|\(\d+\))$""", RegexOption.IGNORE_CASE)
+    private val weekWord = Regex("""^[wW](\d{1,3})$""")
+
+    /** How much of the original name is kept. A higher level keeps more, and is only used if the shorter name is empty or taken. */
+    private enum class Level { SHORT, KEEP_SHARED_WORDS, KEEP_VERSION_WORDS }
+
+    /**
+     * Names for all files of ONE folder.
+     *
+     * @param originalNames file names of the folder, with extension. All of them, also the ones imported earlier,
+     *   because "shared by all files" depends on the whole folder.
+     * @param usedNames display names already taken in the project (other folders, and names the owner chose by hand).
+     * @return one display name per original name, in the same order. All different from each other and from [usedNames],
+     *   compared without regard to upper or lower case (N1.4).
+     */
+    fun make(originalNames: List<String>, usedNames: Collection<String> = emptyList()): List<String> {
+        val tokenLists = originalNames.map { tokens(it) }
+        val shared = sharedWords(tokenLists)
+        val taken = usedNames.mapTo(HashSet()) { it.lowercase() }
+
+        return tokenLists.map { tokens ->
+            val name = Level.entries.asSequence()
+                .map { build(tokens, shared, it) }
+                .firstOrNull { it.isNotBlank() && it.lowercase() !in taken }
+                ?: lastResort(build(tokens, shared, Level.KEEP_VERSION_WORDS).ifBlank { "PDF" }, taken)
+            taken += name.lowercase()
+            name
+        }
+    }
+
+    /** Step 1 of N1: no extension, `_` and `-` become spaces. */
+    private fun tokens(fileName: String): List<String> =
+        fileName.replace(extension, "").split(separators).filter { it.isNotEmpty() }
+
+    /** Step 2 of N1: words that occur (ignoring case) in the names of all files, if there are enough files. */
+    private fun sharedWords(tokenLists: List<List<String>>): Set<String> {
+        if (tokenLists.size < MIN_FILES_FOR_SHARED_WORDS) return emptySet()
+        return tokenLists
+            .map { list -> list.mapTo(HashSet()) { it.lowercase() } }
+            .reduce { common, words -> common.apply { retainAll(words) } }
+    }
+
+    private fun build(tokens: List<String>, shared: Set<String>, level: Level): String =
+        tokens.asSequence()
+            .filter { level != Level.SHORT || it.lowercase() !in shared }
+            .filter { level == Level.KEEP_VERSION_WORDS || !versionWord.matches(it) }
+            .map { weekWord.matchEntire(it)?.groupValues?.get(1) ?: it }
+            .joinToString(" ")
+
+    /** Last resort for names that are still identical: the full name, else "Report (2)", "Report (3)", ... */
+    private fun lastResort(base: String, taken: Set<String>): String {
+        if (base.lowercase() !in taken) return base
+        var n = 2
+        while ("$base ($n)".lowercase() in taken) n++
+        return "$base ($n)"
+    }
+}
