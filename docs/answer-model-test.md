@@ -16,3 +16,12 @@ public download), LiteRT-LM 0.20.1, context 4096 tokens, temperature 0.3. Prompt
 - The question "What is the capital of France?" with the same 4 passages gave exactly "Not found in your PDFs." in 1.4 s.
 - After closing the engine the memory goes back to 236 MB, so the model can be freed when it is not in use.
 - The tablet had only 3 to 4.4 GB free before the load (other apps), so the app must check memory before loading (R6).
+
+## In the app (real run, Tab S9, 53 PDFs)
+- Question "what is aliasing and how can it be avoided": pages after 62 to 116 ms, first word after 0.56 s, whole answer after 2.7 s
+  (model already loaded). Loading takes 4 s with a warm cache, 12 s the first time; the app loads it when engine 4 is chosen.
+- "what is the capital of France": "Not found in your PDFs." (the pages are still shown).
+- Works after closing and starting the app in flight mode (Kalman filter question: whole answer in 3.1 s).
+- Download of the 2.5 GB file through the app, resume and exact size check: as engine 3 (same code, tested with a local server).
+- Quality: statements carry numbers like [1], [2, 4] that open the page. The small model sometimes quotes formulas
+  and half sentences from a page ("Kalman-filter procedure 1. set k = 0…"), so the fixed line "Check them before you use it" matters.

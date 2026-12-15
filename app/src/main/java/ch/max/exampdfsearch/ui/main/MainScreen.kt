@@ -67,6 +67,8 @@ fun MainScreen(vm: MainViewModel) {
     val searchState by vm.searchState.collectAsStateWithLifecycle()
     val availableEngines by vm.availableEngines.collectAsStateWithLifecycle()
     val modelState by vm.modelState.collectAsStateWithLifecycle()
+    val answerModelState by vm.answerModelState.collectAsStateWithLifecycle()
+    val answer by vm.answer.collectAsStateWithLifecycle()
     val prepareProgress by vm.prepareProgress.collectAsStateWithLifecycle()
     val query by vm.query.collectAsStateWithLifecycle()
     val engine by vm.engine.collectAsStateWithLifecycle()
@@ -151,6 +153,8 @@ fun MainScreen(vm: MainViewModel) {
                 hasProject = current != null,
                 modelState = modelState, prepare = prepareProgress,
                 onDownloadModel = vm::downloadModel, onPauseDownload = vm::pauseModelDownload, onDeleteModel = vm::deleteModel,
+                answerModelState = answerModelState, onDownloadAnswerModel = vm::downloadAnswerModel,
+                onPauseAnswerDownload = vm::pauseAnswerModelDownload, onDeleteAnswerModel = vm::deleteAnswerModel,
                 modifier = Modifier.weight(1f).windowInsetsPadding(WindowInsets.navigationBars),
             )
             return@Column
@@ -182,6 +186,7 @@ fun MainScreen(vm: MainViewModel) {
                 selected = hitNav.current,
                 onQuery = vm::setQuery, onEngine = vm::setEngine, onFilter = vm::setFilter, onOpen = vm::openResult,
                 onSynonyms = { showSynonyms = true },
+                answer = answer, onStopAnswer = vm::stopAnswer, onOpenSource = vm::openSource,
                 online = online,
                 onWikipedia = {
                     WikipediaLink.url(query)?.let { url ->

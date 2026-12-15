@@ -48,7 +48,7 @@ private val EngineCards = listOf(
     EngineCard(1, "OCR search", "Finds your exact words in all pages, also in scanned ones.", SearchEngine.OCR_SEARCH),
     EngineCard(2, "Synonym search", "Also finds the words from your own synonym list.", SearchEngine.SYNONYM_SEARCH),
     EngineCard(3, "RAG search, PDF pages only", "Finds pages with the same meaning and shows them.", SearchEngine.MEANING_SEARCH),
-    EngineCard(4, "Full RAG search, written answer", "Writes a short answer with links to the pages. Slower.", null),
+    EngineCard(4, "Full RAG search, written answer", "Writes a short answer with links to the pages. Slower.", SearchEngine.ANSWER_SEARCH),
 )
 
 /** Settings (screenshot 5): engine and label order belong to the project, appearance to the whole app. */
@@ -70,6 +70,10 @@ fun SettingsScreen(
     onDownloadModel: () -> Unit,
     onPauseDownload: () -> Unit,
     onDeleteModel: () -> Unit,
+    answerModelState: ModelState,
+    onDownloadAnswerModel: () -> Unit,
+    onPauseAnswerDownload: () -> Unit,
+    onDeleteAnswerModel: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = Theme.colors
@@ -78,7 +82,7 @@ fun SettingsScreen(
             Heading("Search engine for this project")
             if (!hasProject) Text("Create a project first. The engine is kept for each project.", style = AppText.small, color = c.soft)
             EngineCards.forEach { card ->
-                val modelMissing = card.engine?.needsModel == true && !modelState.installed
+                val modelMissing = card.engine?.isAvailable(modelState.installed, answerModelState.installed) == false
                 val enabled = card.engine != null && hasProject && !modelMissing
                 val on = card.engine == engine && hasProject && !modelMissing
                 Column(
@@ -94,6 +98,10 @@ fun SettingsScreen(
                     Text(card.text, style = AppText.small, color = c.soft)
                     if (card.engine == null) Text("Comes in a later version", style = AppText.note, color = c.soft)
                     if (card.engine == SearchEngine.MEANING_SEARCH) ModelPart(modelState, prepare, onDownloadModel, onPauseDownload, onDeleteModel)
+                    if (card.engine == SearchEngine.ANSWER_SEARCH) {
+                        if (!modelState.installed) Text("This engine also needs the model of engine 3. Load that one first.", style = AppText.note, color = c.soft)
+                        ModelPart(answerModelState, null, onDownloadAnswerModel, onPauseAnswerDownload, onDeleteAnswerModel, deleteNote = "Engines 1 to 3 keep working.")
+                    }
                 }
             }
             Box(Modifier.height(8.dp))
@@ -143,7 +151,7 @@ fun SettingsScreen(
 
 /** The model of engine 3 inside its card (M1, M3): download with progress, pause, delete, and the preparing of the pages. */
 @Composable
-private fun ModelPart(model: ModelState, prepare: PrepareProgress?, onDownload: () -> Unit, onPause: () -> Unit, onDelete: () -> Unit) {
+private fun ModelPart(model: ModelState, prepare: PrepareProgress?, onDownload: () -> Unit, onPause: () -> Unit, onDelete: () -> Unit, deleteNote: String = "Engines 1 and 2 keep working.") {
     val c = Theme.colors
     var confirm by remember { mutableStateOf(false) }
     fun mb(bytes: Long) = "${(bytes + 500_000) / 1_000_000} MB"
@@ -158,7 +166,7 @@ private fun ModelPart(model: ModelState, prepare: PrepareProgress?, onDownload: 
                 } else if (prepare != null) Text("All pages are ready for this search.", style = AppText.small, color = c.text)
                 if (!confirm) AppButton("Delete model", { confirm = true }, c.text, border = c.line, minHeight = 46.dp, horizontalPadding = 18.dp, style = AppText.body)
                 else {
-                    Text("Delete the model and the data made with it? Engines 1 and 2 keep working.", style = AppText.small, color = c.text)
+                    Text("Delete the model and the data made with it? $deleteNote", style = AppText.small, color = c.text)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AppButton("Delete", { confirm = false; onDelete() }, c.onAccent, fill = c.accent, border = c.accent, minHeight = 46.dp, horizontalPadding = 18.dp, style = AppText.body)
                         AppButton("Keep it", { confirm = false }, c.text, border = c.line, minHeight = 46.dp, horizontalPadding = 18.dp, style = AppText.body)

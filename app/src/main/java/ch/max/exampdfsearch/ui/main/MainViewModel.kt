@@ -18,6 +18,9 @@ import ch.max.exampdfsearch.domain.FolderNode
 import ch.max.exampdfsearch.domain.effectiveLabelId
 import ch.max.exampdfsearch.importer.ImportController
 import ch.max.exampdfsearch.importer.ImportRepository
+import ch.max.exampdfsearch.answer.AnswerService
+import ch.max.exampdfsearch.answer.AnswerSource
+import ch.max.exampdfsearch.answer.AnswerSources
 import ch.max.exampdfsearch.meaning.MeaningHit
 import ch.max.exampdfsearch.meaning.MeaningProgress
 import ch.max.exampdfsearch.meaning.MeaningService
@@ -42,6 +45,10 @@ import ch.max.exampdfsearch.search.Words
 import ch.max.exampdfsearch.ui.theme.LabelPreset
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.mapLatest
@@ -78,6 +85,8 @@ class MainViewModel(
     private val modelManager: ModelManager,
     private val meaningProgress: MeaningProgress,
     private val app: ch.max.exampdfsearch.ExamPdfApp,
+    private val answers: AnswerService,
+    private val answerModelManager: ModelManager,
 ) : ViewModel() {
 
     private fun <T> Flow<T>.hold(initial: T): StateFlow<T> =
@@ -178,7 +187,7 @@ class MainViewModel(
 
     fun setQuery(text: String) { query.value = text }
     fun setEngine(e: SearchEngine) {
-        if (e.needsModel && !modelManager.state.value.installed) return // M2: only after the download
+        if (!e.isAvailable(modelManager.state.value.installed, answerModelManager.state.value.installed)) return // M2: only after the download
         currentProject.value?.let { p -> viewModelScope.launch { repo.setEngine(p.id, e.number) } }
     }
 
@@ -189,16 +198,25 @@ class MainViewModel(
     fun submitSearch() { submitted.value = Submitted(query.value.trim(), submitted.value.nonce + 1) }
 
     /** Engines that the owner can pick now: 3 needs its model (M2). */
-    val availableEngines: StateFlow<List<SearchEngine>> = modelManager.state.map { m -> SearchEngine.entries.filter { !it.needsModel || m.installed } }.distinctUntilChanged().hold(SearchEngine.entries.filter { !it.needsModel })
+    val availableEngines: StateFlow<List<SearchEngine>> = combine(modelManager.state, answerModelManager.state) { m, a -> SearchEngine.entries.filter { it.isAvailable(m.installed, a.installed) } }
+        .distinctUntilChanged().hold(SearchEngine.entries.filter { !it.needsModel })
 
     val modelState: StateFlow<ModelState> = modelManager.state
+    val answerModelState: StateFlow<ModelState> = answerModelManager.state
 
     init {
         // Engine 3 loads its model while the owner types, so the first search is quick.
+        // Engine 4 also loads the answer model (it takes about 12 s) and frees it again when another engine is chosen.
         viewModelScope.launch(Dispatchers.IO) {
-            combine(engine, modelManager.state) { e, m -> e.needsModel && m.installed }.distinctUntilChanged().collect { if (it) meaning.warmUp() }
+            combine(engine, modelManager.state, answerModelManager.state) { e, m, a -> Triple(e, m.installed, a.installed) }.distinctUntilChanged().collect { (e, m, a) ->
+                if (e.needsModel && m) meaning.warmUp()
+                if (e == SearchEngine.ANSWER_SEARCH && m && a) answers.warmUp() else answers.release()
+            }
         }
     }
+    fun downloadAnswerModel() = answerModelManager.start()
+    fun pauseAnswerModelDownload() = answerModelManager.pause()
+    fun deleteAnswerModel() { viewModelScope.launch(Dispatchers.IO) { app.deleteAnswerModel() } }
     fun downloadModel() = modelManager.start()
     fun pauseModelDownload() = modelManager.pause()
     fun deleteModel() { viewModelScope.launch(Dispatchers.IO) { app.deleteModel() } }
@@ -296,17 +314,60 @@ class MainViewModel(
                 .filter { it.hit.pdfId in env.pdfs }.take(RankingConfig.MAX_RESULTS)
             android.util.Log.i("Search", "\"${input.text}\" (engine ${input.engine.number}): ${ranked.size} hits with meaning in ${(System.nanoTime() - started) / 1_000_000} ms")
             val (done, total) = store.vectorProgress()
-            toUi(input, project, env, outcome, ranked, if (done < total) "Meaning search is still preparing the pages ($done of $total). Some pages may be missing." else null)
+            val request = if (input.engine == SearchEngine.ANSWER_SEARCH) answerRequest(input, env, store, ranked, found) else null
+            toUi(input, project, env, outcome, ranked, if (done < total) "Meaning search is still preparing the pages ($done of $total). Some pages may be missing." else null, request)
         } catch (e: Throwable) {
             val ranked = Ranker.rank(outcome.hits) { env.pdfs[it]?.labelPosition }.filter { it.hit.pdfId in env.pdfs }.take(RankingConfig.MAX_RESULTS)
             toUi(input, project, env, outcome, ranked, (e as? ch.max.exampdfsearch.meaning.MeaningUnavailable)?.message ?: "Meaning search did not work. The pages with your words are shown.")
         }
     }
 
+    /** The 3 to 5 best pages with one passage each (R2). Pages of a .tex file have no page number, so they are not used. */
+    private fun answerRequest(input: SearchInput, env: SearchEnv, store: ch.max.exampdfsearch.search.IndexStore, ranked: List<RankedHit>, found: List<MeaningHit>): AnswerRequest {
+        val passageOf = found.associate { (it.pdfId to it.page) to it.passage }
+        val sources = ArrayList<AnswerSource>()
+        val refs = HashMap<Int, AnswerRefUi>()
+        for (r in ranked) {
+            if (sources.size >= AnswerSources.MAX_SOURCES) break
+            if (TexPages.isTex(r.hit.page)) continue
+            val ctx = env.pdfs[r.hit.pdfId] ?: continue
+            val text = AnswerSources.bestPassage(input.text, store.pageText(r.hit.pdfId, r.hit.page) ?: continue, passageOf[r.hit.pdfId to r.hit.page]) ?: continue
+            val n = sources.size + 1
+            sources += AnswerSource(n, r.hit.pdfId, r.hit.page, text.replace(lineBreaks, " "))
+            refs[n] = AnswerRefUi(n, r.hit.pdfId, r.hit.page, ctx.name, ctx.label)
+        }
+        return AnswerRequest(input.text, sources, refs)
+    }
+
+    private val stopCount = MutableStateFlow(0)
+
+    /** Stop button of the written answer (R4). The words written so far stay. */
+    fun stopAnswer() { stopCount.value++ }
+
+    /** The written answer of the current search, word by word (R1). A new search replaces it and stops the writing (R4). */
+    val answer: StateFlow<AnswerUi?> = searchState.map { it.answer }.distinctUntilChanged()
+        .flatMapLatest { request ->
+            if (request == null) flowOf(null)
+            else {
+                val startStops = stopCount.value
+                AnswerStream.run(request, stopCount.filter { it != startStops }.map { }) { prompt -> answers.answer(prompt) }
+                    .catch { e -> android.util.Log.w("Answer", "no answer: ${e.message}") }
+                    .flowOn(Dispatchers.Default)
+            }
+        }
+        .hold(null)
+
+    /** A page named by the answer: opens it like a result (R2). */
+    fun openSource(ref: AnswerRefUi) {
+        currentHit.value = ref.pdfId to ref.page
+        openPdf(ref.pdfId, ref.page)
+        jump.value = JumpRequest(ref.pdfId, ref.page, ++jumpCounter)
+    }
+
     private fun meaningSnippet(pageText: String?, m: MeaningHit): String =
         pageText?.let { Passages.split(it).getOrNull(m.passage) }?.replace(lineBreaks, " ")?.take(220)?.let { if (it.length == 220) "$it…" else it }.orEmpty()
 
-    private fun toUi(input: SearchInput, project: ProjectUi, env: SearchEnv, outcome: SearchOutcome, ranked: List<RankedHit>, notice: String?): SearchUiState {
+    private fun toUi(input: SearchInput, project: ProjectUi, env: SearchEnv, outcome: SearchOutcome, ranked: List<RankedHit>, notice: String?, answer: AnswerRequest? = null): SearchUiState {
         val store = indexes.get(project.id)
         return SearchUiState(
             query = input.text,
@@ -319,7 +380,7 @@ class MainViewModel(
                     fromTex = TexPages.isTex(r.hit.page), byMeaning = r.hit.byMeaning,
                 )
             },
-            corrections = outcome.corrections, match = outcome.match, projectId = project.id, notice = notice,
+            corrections = outcome.corrections, match = outcome.match, projectId = project.id, notice = notice, answer = answer,
         )
     }
 

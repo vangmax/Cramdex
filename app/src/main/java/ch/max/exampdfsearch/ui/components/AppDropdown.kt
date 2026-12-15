@@ -53,7 +53,7 @@ fun AppDropdown(
                 .clickable(role = Role.DropdownList) { open = true }.padding(start = 12.dp, end = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(text, style = AppText.small, color = textColor, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
+            Text(text, style = AppText.small, color = textColor, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             Box(Modifier.width(8.dp))
             Canvas(Modifier.size(10.dp, 6.dp)) {
                 val p = Path().apply { moveTo(0f, 0f); lineTo(size.width, 0f); lineTo(size.width / 2, size.height); close() }

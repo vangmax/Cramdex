@@ -22,7 +22,7 @@ class MainActivity : ComponentActivity() {
             val app = application as ExamPdfApp
             MainViewModel(app.projectRepository, app.labelRepository, app.importRepository, app.importController, app.tabRepository, app.pdfSessions,
                 app.searchService, app.synonymRepository, app.indexStores, app.appSettings, app.bookmarkRepository, app.texRepository,
-                app.meaningService, app.modelManager, app.meaningProgress, app)
+                app.meaningService, app.modelManager, app.meaningProgress, app, app.answerService, app.answerModelManager)
         } }
     }
 

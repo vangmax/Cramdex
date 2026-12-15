@@ -73,6 +73,25 @@ data class SearchUiState(
     val projectId: Long? = null,
     /** A short line above the results: the meaning search is running, is still preparing, or is not available. */
     val notice: String? = null,
+    /** Engine 4: the pages the written answer is made from. Null until the pages are final. */
+    val answer: AnswerRequest? = null,
+)
+
+/** A page the written answer can point to (R2): the number in the text, where it is, and how to show it. [page] is 0-based. */
+data class AnswerRefUi(val number: Int, val pdfId: Long, val page: Int, val name: String, val label: LabelUi?)
+
+/** What the answer is written from. */
+data class AnswerRequest(val question: String, val sources: List<ch.max.exampdfsearch.answer.AnswerSource>, val refs: Map<Int, AnswerRefUi>)
+
+/** The written answer as it grows (R1). [refs] are the pages it names, in the order of first use. */
+data class AnswerUi(
+    val text: String,
+    val refs: List<AnswerRefUi>,
+    val writing: Boolean,
+    val stopped: Boolean = false,
+    val notFound: Boolean = false,
+    /** Why there is no answer (R6). The pages are still shown. */
+    val error: String? = null,
 )
 
 /** "Previous hit" and "Next hit" of the viewer go through the result list (V3). */

@@ -5,7 +5,11 @@ enum class SearchEngine(val number: Int, val title: String) {
     OCR_SEARCH(1, "OCR search"),
     SYNONYM_SEARCH(2, "Synonym search"),
     MEANING_SEARCH(3, "RAG search, PDF pages only"),
+    ANSWER_SEARCH(4, "Full RAG search, written answer"),
     ;
+
+    /** The name on the engine button of the search column, which has little room. The lists show the full [title]. */
+    val shortTitle: String get() = if (this == ANSWER_SEARCH) "Full RAG search" else title
 
     /** Engines 3 and 4 search only when the owner presses Search (S1). Engines 1 and 2 search while typing. */
     val startsOnButton: Boolean get() = number >= 3
@@ -15,6 +19,13 @@ enum class SearchEngine(val number: Int, val title: String) {
 
     /** Engines 3 and 4 need a model that was downloaded (M2). */
     val needsModel: Boolean get() = number >= 3
+
+    /** Engine 4 writes its answer from the pages of engine 3, so it needs both models (M2). */
+    fun isAvailable(meaningModel: Boolean, answerModel: Boolean): Boolean = when (this) {
+        OCR_SEARCH, SYNONYM_SEARCH -> true
+        MEANING_SEARCH -> meaningModel
+        ANSWER_SEARCH -> meaningModel && answerModel
+    }
 }
 
 /**

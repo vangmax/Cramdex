@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -33,6 +34,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
@@ -69,6 +71,9 @@ fun SearchColumn(
     onFilter: (Long?) -> Unit,
     onOpen: (Int) -> Unit,
     onSynonyms: () -> Unit,
+    answer: AnswerUi?,
+    onStopAnswer: () -> Unit,
+    onOpenSource: (AnswerRefUi) -> Unit,
     online: Boolean,
     onWikipedia: () -> Unit,
     modifier: Modifier = Modifier,
@@ -125,18 +130,19 @@ fun SearchColumn(
                     val count = state.results.size
                     Text(
                         if (state.query.isBlank()) "" else if (count == 1) "1 hit" else "$count hits",
-                        style = AppText.small, color = c.soft, modifier = Modifier.weight(1f),
+                        style = AppText.small, color = c.soft, maxLines = 1, softWrap = false, modifier = Modifier.weight(1f),
                     )
                     AppButton("Synonyms", onSynonyms, c.text, border = c.line, horizontalPadding = 10.dp)
                     AppDropdown(
-                        text = engine.title,
+                        modifier = Modifier.widthIn(max = 190.dp),
+                        text = engine.shortTitle,
                         options = availableEngines.map { DropdownOption(it.title) },
                         onSelect = { onEngine(availableEngines[it]) },
                     )
                 }
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
-            Results(state, readingNote, engine, query, selected, showCount = keyboardOpen, onOpen = { focus.clearFocus(); keyboard?.hide(); onOpen(it) }, modifier = Modifier.weight(1f).fillMaxWidth())
+            Results(state, readingNote, engine, query, selected, showCount = keyboardOpen, answer = answer, onStopAnswer = onStopAnswer, onOpenSource = onOpenSource, onOpen = { focus.clearFocus(); keyboard?.hide(); onOpen(it) }, modifier = Modifier.weight(1f).fillMaxWidth())
             // S7: the line is only there with a connection, and not while the keyboard is open. In flight mode it is gone.
             if (!keyboardOpen && online) {
                 Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
@@ -155,7 +161,7 @@ fun SearchColumn(
 }
 
 @Composable
-private fun Results(state: SearchUiState, readingNote: String?, engine: SearchEngine, typed: String, selected: Int?, showCount: Boolean, onOpen: (Int) -> Unit, modifier: Modifier) {
+private fun Results(state: SearchUiState, readingNote: String?, engine: SearchEngine, typed: String, selected: Int?, showCount: Boolean, answer: AnswerUi?, onStopAnswer: () -> Unit, onOpenSource: (AnswerRefUi) -> Unit, onOpen: (Int) -> Unit, modifier: Modifier) {
     val c = Theme.colors
     LazyColumn(modifier) {
         // While the keyboard is open the count line of the header is hidden, so it moves into the list.
@@ -163,6 +169,8 @@ private fun Results(state: SearchUiState, readingNote: String?, engine: SearchEn
             val n = state.results.size
             Text(if (n == 1) "1 hit" else "$n hits", style = AppText.small, color = c.soft, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
         }
+        // Engine 4 (screenshot 7): the written answer comes first, above the pages.
+        if (answer != null && engine == SearchEngine.ANSWER_SEARCH) item(key = "answer") { AnswerBox(answer, onStopAnswer, onOpenSource) }
         if (state.corrections.isNotEmpty()) item {
             val text = state.corrections.joinToString("; ") { (typed, fixed) -> "\"$fixed\" for \"$typed\"" }
             Text("Also looked for $text.", style = AppText.small, color = c.soft, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp))
@@ -175,7 +183,8 @@ private fun Results(state: SearchUiState, readingNote: String?, engine: SearchEn
         }
         if (state.query.isBlank()) item {
             Text(
-                if (engine.startsOnButton) "Type a word or a question, then press Search. This engine finds pages with the same meaning." else "Type a word to search all PDFs of this project.",
+                if (engine == SearchEngine.ANSWER_SEARCH) "Type a question, then press Search. The pages come first, then a short written answer."
+                else if (engine.startsOnButton) "Type a word or a question, then press Search. This engine finds pages with the same meaning." else "Type a word to search all PDFs of this project.",
                 style = AppText.body, color = c.soft, modifier = Modifier.padding(16.dp),
             )
         } else if (state.results.isEmpty()) item {
@@ -220,5 +229,32 @@ private fun ResultRow(r: SearchResultUi, selected: Boolean, onClick: () -> Unit)
             },
             style = AppText.small, color = c.text,
         )
+    }
+}
+
+/** The written answer (screenshot 7, R1 to R5): text, buttons to the pages it names, the stop button and the fixed warning. */
+@Composable
+private fun AnswerBox(answer: AnswerUi, onStop: () -> Unit, onOpenSource: (AnswerRefUi) -> Unit) {
+    val c = Theme.colors
+    Column(
+        Modifier.fillMaxWidth().background(c.bg).padding(horizontal = 16.dp, vertical = 14.dp).semantics { contentDescription = "Written answer" },
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        when {
+            answer.error != null -> Text("${answer.error} The pages are shown below.", style = AppText.body, color = c.text)
+            answer.text.isEmpty() -> Text("Writing the answer…", style = AppText.body, color = c.soft)
+            else -> Text(answer.text, style = AppText.body, color = c.text)
+        }
+        if (answer.refs.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            answer.refs.forEach { ref ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("[${ref.number}]", style = AppText.small, color = c.soft)
+                    NameBox("${ref.name}, page ${ref.page + 1}", ref.label?.palette, modifier = Modifier.clickable(role = Role.Button) { onOpenSource(ref) }, maxLines = 2)
+                }
+            }
+        }
+        if (answer.writing) AppButton("Stop", onStop, c.text, border = c.line, minHeight = 46.dp, horizontalPadding = 18.dp)
+        else if (answer.stopped) Text("Stopped. The text is not complete.", style = AppText.small, color = c.soft)
+        if (answer.error == null) Text("Written from these pages. Check them before you use it.", style = AppText.small, color = c.soft)
     }
 }

@@ -34,7 +34,10 @@ class ModelManager(
     private val url: String = MeaningModel.URL,
     private val expectedSize: Long = MeaningModel.SIZE_BYTES,
     private val downloader: ModelDownloader = ModelDownloader(),
+    /** Which model this is: "meaning" (engine 3) or "answer" (engine 4). Each has its own download job. */
+    private val kind: String = KIND_MEANING,
 ) {
+    private val workName get() = "model-download-$kind"
     private val _state = MutableStateFlow(read())
     val state: StateFlow<ModelState> get() = _state
 
@@ -46,15 +49,16 @@ class ModelManager(
     fun start() {
         _state.update { it.copy(error = null, downloading = true) }
         val request = OneTimeWorkRequestBuilder<ModelDownloadWorker>()
+            .setInputData(androidx.work.workDataOf(KEY_KIND to kind))
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .setBackoffCriteria(BackoffPolicy.LINEAR, 30, TimeUnit.SECONDS)
             .build()
-        WorkManager.getInstance(context).enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.KEEP, request)
+        WorkManager.getInstance(context).enqueueUniqueWork(workName, ExistingWorkPolicy.KEEP, request)
     }
 
     /** Stops a running download. The part that is loaded stays, so it can continue later. */
     fun pause() {
-        WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
+        WorkManager.getInstance(context).cancelUniqueWork(workName)
         _state.update { it.copy(downloading = false) }
     }
 
@@ -75,20 +79,28 @@ class ModelManager(
 
     /** Deletes the model, so engines 3 and 4 are off again (acceptance test 10). The caller clears the vectors. */
     fun delete() {
-        WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
+        WorkManager.getInstance(context).cancelUniqueWork(workName)
         files.deleteAll()
         _state.value = read()
     }
 
-    companion object { const val WORK_NAME = "model-download" }
+    companion object {
+        const val KEY_KIND = "kind"
+        const val KIND_MEANING = "meaning"
+        const val KIND_ANSWER = "answer"
+    }
 }
 
 class ModelDownloadWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val app = applicationContext as ExamPdfApp
         return try {
-            app.modelManager.download()
-            app.onModelInstalled() // prepare the pages of all projects
+            if (inputData.getString(ModelManager.KEY_KIND) == ModelManager.KIND_ANSWER) {
+                app.answerModelManager.download()
+            } else {
+                app.modelManager.download()
+                app.onModelInstalled() // prepare the pages of all projects
+            }
             Result.success()
         } catch (e: IOException) {
             if (runAttemptCount >= MAX_ATTEMPTS) Result.failure() else Result.retry()

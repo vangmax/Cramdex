@@ -16,6 +16,8 @@ import ch.max.exampdfsearch.search.IndexProcessor
 import ch.max.exampdfsearch.search.IndexStores
 import ch.max.exampdfsearch.search.SearchService
 import ch.max.exampdfsearch.search.SynonymRepository
+import ch.max.exampdfsearch.answer.AnswerModel
+import ch.max.exampdfsearch.answer.AnswerService
 import ch.max.exampdfsearch.meaning.MeaningIndexer
 import ch.max.exampdfsearch.meaning.MeaningProgress
 import ch.max.exampdfsearch.meaning.MeaningService
@@ -50,6 +52,15 @@ class ExamPdfApp : Application() {
     val synonymRepository by lazy { SynonymRepository(filesDir) }
     val modelFiles by lazy { ModelFiles(filesDir) }
     val modelManager by lazy { ModelManager(this, modelFiles) }
+    val answerModelFiles by lazy { ModelFiles(filesDir, AnswerModel.FILE_NAME, AnswerModel.SIZE_BYTES) }
+    val answerModelManager by lazy { ModelManager(this, answerModelFiles, AnswerModel.URL, AnswerModel.SIZE_BYTES, kind = ModelManager.KIND_ANSWER) }
+    val answerService by lazy {
+        AnswerService(
+            answerModelFiles, java.io.File(cacheDir, "litert-answer"),
+            freeMemory = { android.app.ActivityManager.MemoryInfo().also { (getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager).getMemoryInfo(it) }.availMem },
+            freeOthers = { meaningService.release() },
+        )
+    }
     val meaningProgress by lazy { MeaningProgress() }
     val meaningService by lazy { MeaningService(modelFiles, indexStores, java.io.File(cacheDir, "litert")) }
     val meaningIndexer by lazy { MeaningIndexer(indexStores, meaningService, meaningProgress) }
@@ -70,10 +81,18 @@ class ExamPdfApp : Application() {
         database.projects().ids().forEach { MeaningWorker.schedule(this, it) }
     }
 
+    /** Deletes the model of engine 4. Engines 1 to 3 are not touched; projects on engine 4 go back to engine 3 (acceptance test 10). */
+    suspend fun deleteAnswerModel() {
+        answerModelManager.delete()
+        answerService.release()
+        database.projects().moveEngine(4, 3)
+    }
+
     /** Deletes the model and everything made with it. Engines 1 and 2 are not touched (acceptance test 10). */
     suspend fun deleteModel() {
         modelManager.delete()
         meaningService.release()
+        answerService.release()
         database.projects().ids().forEach { indexStores.get(it).clearVectors(); meaningProgress.forget(it) }
         database.projects().resetEnginesFrom(3)
     }
