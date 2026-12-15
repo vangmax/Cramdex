@@ -60,6 +60,8 @@ data class SearchResultUi(
     val hardToRead: Boolean,
     /** Found in the attached .tex file, not on a PDF page (I8). */
     val fromTex: Boolean = false,
+    /** Found only because the page means the same, not because it has the words (engines 3 and 4). */
+    val byMeaning: Boolean = false,
 )
 
 /** What the search column shows. [match] is the index query that found the pages, used to mark the words in the viewer. */
@@ -69,6 +71,8 @@ data class SearchUiState(
     val corrections: List<Pair<String, String>> = emptyList(),
     val match: String? = null,
     val projectId: Long? = null,
+    /** A short line above the results: the meaning search is running, is still preparing, or is not available. */
+    val notice: String? = null,
 )
 
 /** "Previous hit" and "Next hit" of the viewer go through the result list (V3). */

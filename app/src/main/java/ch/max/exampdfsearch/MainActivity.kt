@@ -21,7 +21,8 @@ class MainActivity : ComponentActivity() {
         viewModelFactory { initializer {
             val app = application as ExamPdfApp
             MainViewModel(app.projectRepository, app.labelRepository, app.importRepository, app.importController, app.tabRepository, app.pdfSessions,
-                app.searchService, app.synonymRepository, app.indexStores, app.appSettings, app.bookmarkRepository, app.texRepository)
+                app.searchService, app.synonymRepository, app.indexStores, app.appSettings, app.bookmarkRepository, app.texRepository,
+                app.meaningService, app.modelManager, app.meaningProgress, app)
         } }
     }
 

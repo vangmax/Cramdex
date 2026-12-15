@@ -28,6 +28,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import ch.max.exampdfsearch.meaning.ModelState
+import ch.max.exampdfsearch.meaning.PrepareProgress
 import ch.max.exampdfsearch.search.SearchEngine
 import ch.max.exampdfsearch.ui.components.AppButton
 import ch.max.exampdfsearch.ui.components.DISABLED_ALPHA
@@ -41,7 +47,7 @@ private data class EngineCard(val number: Int, val title: String, val text: Stri
 private val EngineCards = listOf(
     EngineCard(1, "OCR search", "Finds your exact words in all pages, also in scanned ones.", SearchEngine.OCR_SEARCH),
     EngineCard(2, "Synonym search", "Also finds the words from your own synonym list.", SearchEngine.SYNONYM_SEARCH),
-    EngineCard(3, "RAG search, PDF pages only", "Finds pages with the same meaning and shows them.", null),
+    EngineCard(3, "RAG search, PDF pages only", "Finds pages with the same meaning and shows them.", SearchEngine.MEANING_SEARCH),
     EngineCard(4, "Full RAG search, written answer", "Writes a short answer with links to the pages. Slower.", null),
 )
 
@@ -59,6 +65,11 @@ fun SettingsScreen(
     darkPages: Boolean,
     onDarkPages: (Boolean) -> Unit,
     hasProject: Boolean,
+    modelState: ModelState,
+    prepare: PrepareProgress?,
+    onDownloadModel: () -> Unit,
+    onPauseDownload: () -> Unit,
+    onDeleteModel: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = Theme.colors
@@ -67,8 +78,9 @@ fun SettingsScreen(
             Heading("Search engine for this project")
             if (!hasProject) Text("Create a project first. The engine is kept for each project.", style = AppText.small, color = c.soft)
             EngineCards.forEach { card ->
-                val enabled = card.engine != null && hasProject
-                val on = card.engine == engine && hasProject
+                val modelMissing = card.engine?.needsModel == true && !modelState.installed
+                val enabled = card.engine != null && hasProject && !modelMissing
+                val on = card.engine == engine && hasProject && !modelMissing
                 Column(
                     Modifier.fillMaxWidth().alpha(if (card.engine != null) 1f else DISABLED_ALPHA).clip(RoundedCornerShape(8.dp))
                         .background(if (on) c.pick else c.panel)
@@ -81,6 +93,7 @@ fun SettingsScreen(
                     Text(card.title, style = AppText.bodyBold, color = c.text)
                     Text(card.text, style = AppText.small, color = c.soft)
                     if (card.engine == null) Text("Comes in a later version", style = AppText.note, color = c.soft)
+                    if (card.engine == SearchEngine.MEANING_SEARCH) ModelPart(modelState, prepare, onDownloadModel, onPauseDownload, onDeleteModel)
                 }
             }
             Box(Modifier.height(8.dp))
@@ -125,6 +138,53 @@ fun SettingsScreen(
                 Text("Dark PDF pages in dark mode", style = AppText.body, color = c.text)
             }
         }
+    }
+}
+
+/** The model of engine 3 inside its card (M1, M3): download with progress, pause, delete, and the preparing of the pages. */
+@Composable
+private fun ModelPart(model: ModelState, prepare: PrepareProgress?, onDownload: () -> Unit, onPause: () -> Unit, onDelete: () -> Unit) {
+    val c = Theme.colors
+    var confirm by remember { mutableStateOf(false) }
+    fun mb(bytes: Long) = "${(bytes + 500_000) / 1_000_000} MB"
+    Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Needs a model of ${mb(model.totalBytes)}, loaded once from the internet.", style = AppText.note, color = c.soft)
+        when {
+            model.installed -> {
+                Text("The model is on this tablet.", style = AppText.small, color = c.text)
+                if (prepare != null && !prepare.finished) {
+                    Text("Preparing pages: ${prepare.done} of ${prepare.total}", style = AppText.small, color = c.text)
+                    Bar(prepare.done.toFloat() / prepare.total.coerceAtLeast(1))
+                } else if (prepare != null) Text("All pages are ready for this search.", style = AppText.small, color = c.text)
+                if (!confirm) AppButton("Delete model", { confirm = true }, c.text, border = c.line, minHeight = 46.dp, horizontalPadding = 18.dp, style = AppText.body)
+                else {
+                    Text("Delete the model and the data made with it? Engines 1 and 2 keep working.", style = AppText.small, color = c.text)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AppButton("Delete", { confirm = false; onDelete() }, c.onAccent, fill = c.accent, border = c.accent, minHeight = 46.dp, horizontalPadding = 18.dp, style = AppText.body)
+                        AppButton("Keep it", { confirm = false }, c.text, border = c.line, minHeight = 46.dp, horizontalPadding = 18.dp, style = AppText.body)
+                    }
+                }
+            }
+            model.downloading -> {
+                Text("Downloading: ${model.percent}% (${mb(model.downloadedBytes)} of ${mb(model.totalBytes)})", style = AppText.small, color = c.text)
+                Bar(model.downloadedBytes.toFloat() / model.totalBytes.coerceAtLeast(1))
+                AppButton("Pause", onPause, c.text, border = c.line, minHeight = 46.dp, horizontalPadding = 18.dp, style = AppText.body)
+            }
+            else -> {
+                if (model.error != null) Text(model.error, style = AppText.small, color = c.text)
+                val partial = model.downloadedBytes > 0
+                if (partial) Text("Stopped at ${model.percent}% (${mb(model.downloadedBytes)} of ${mb(model.totalBytes)}).", style = AppText.small, color = c.text)
+                AppButton(if (partial) "Continue download" else "Download model (${mb(model.totalBytes)})", onDownload, c.onAccent, fill = c.accent, border = c.accent, minHeight = 46.dp, horizontalPadding = 18.dp, style = AppText.body)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Bar(fraction: Float) {
+    val c = Theme.colors
+    Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(c.line)) {
+        Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).height(8.dp).background(c.accent))
     }
 }
 

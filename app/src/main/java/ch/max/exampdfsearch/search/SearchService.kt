@@ -4,6 +4,17 @@ package ch.max.exampdfsearch.search
 enum class SearchEngine(val number: Int, val title: String) {
     OCR_SEARCH(1, "OCR search"),
     SYNONYM_SEARCH(2, "Synonym search"),
+    MEANING_SEARCH(3, "RAG search, PDF pages only"),
+    ;
+
+    /** Engines 3 and 4 search only when the owner presses Search (S1). Engines 1 and 2 search while typing. */
+    val startsOnButton: Boolean get() = number >= 3
+
+    /** Engines 2 and up also use the synonym list. */
+    val usesSynonyms: Boolean get() = number >= 2
+
+    /** Engines 3 and 4 need a model that was downloaded (M2). */
+    val needsModel: Boolean get() = number >= 3
 }
 
 /**
@@ -18,7 +29,7 @@ data class SearchOutcome(val hits: List<RawHit>, val corrections: List<Pair<Stri
 class SearchService(private val stores: IndexStores) {
     fun search(projectId: Long, text: String, engine: SearchEngine, synonyms: SynonymList, pdfIds: Set<Long>?): SearchOutcome {
         val store = stores.get(projectId)
-        val plan = QueryBuilder.build(text, store.vocabulary(), if (engine == SearchEngine.SYNONYM_SEARCH) synonyms else SynonymList.EMPTY)
+        val plan = QueryBuilder.build(text, store.vocabulary(), if (engine.usesSynonyms) synonyms else SynonymList.EMPTY)
         val plain = plan.plain ?: return SearchOutcome.NONE
 
         val (base, baseMatch) = run(store, plain, pdfIds)

@@ -18,15 +18,23 @@ import ch.max.exampdfsearch.domain.FolderNode
 import ch.max.exampdfsearch.domain.effectiveLabelId
 import ch.max.exampdfsearch.importer.ImportController
 import ch.max.exampdfsearch.importer.ImportRepository
+import ch.max.exampdfsearch.meaning.MeaningHit
+import ch.max.exampdfsearch.meaning.MeaningProgress
+import ch.max.exampdfsearch.meaning.MeaningService
+import ch.max.exampdfsearch.meaning.ModelManager
+import ch.max.exampdfsearch.meaning.ModelState
+import ch.max.exampdfsearch.meaning.Passages
 import ch.max.exampdfsearch.search.AbbreviationFinder
 import ch.max.exampdfsearch.search.AbbreviationSuggestion
 import ch.max.exampdfsearch.search.HighlightRects
 import ch.max.exampdfsearch.search.IndexStores
 import ch.max.exampdfsearch.search.NormRect
 import ch.max.exampdfsearch.search.PageSource
+import ch.max.exampdfsearch.search.RankedHit
 import ch.max.exampdfsearch.search.Ranker
 import ch.max.exampdfsearch.search.RankingConfig
 import ch.max.exampdfsearch.search.SearchEngine
+import ch.max.exampdfsearch.search.SearchOutcome
 import ch.max.exampdfsearch.search.SearchService
 import ch.max.exampdfsearch.search.SynonymList
 import ch.max.exampdfsearch.search.SynonymRepository
@@ -37,6 +45,7 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.withContext
 import ch.max.exampdfsearch.ui.theme.LabelPresets
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -65,6 +74,10 @@ class MainViewModel(
     private val settings: AppSettings,
     private val bookmarkRepo: BookmarkRepository,
     private val texRepo: TexRepository,
+    private val meaning: MeaningService,
+    private val modelManager: ModelManager,
+    private val meaningProgress: MeaningProgress,
+    private val app: ch.max.exampdfsearch.ExamPdfApp,
 ) : ViewModel() {
 
     private fun <T> Flow<T>.hold(initial: T): StateFlow<T> =
@@ -164,7 +177,28 @@ class MainViewModel(
     val filter: StateFlow<Long?> = combine(filterLabelId, labels) { id, l -> id?.takeIf { x -> l.any { it.id == x } } }.hold(null)
 
     fun setQuery(text: String) { query.value = text }
-    fun setEngine(e: SearchEngine) { currentProject.value?.let { p -> viewModelScope.launch { repo.setEngine(p.id, e.number) } } }
+    fun setEngine(e: SearchEngine) {
+        if (e.needsModel && !modelManager.state.value.installed) return // M2: only after the download
+        currentProject.value?.let { p -> viewModelScope.launch { repo.setEngine(p.id, e.number) } }
+    }
+
+    private class Submitted(val text: String, val nonce: Int)
+    private val submitted = MutableStateFlow(Submitted("", 0))
+
+    /** The Search button and the search key of the keyboard (S1). Only engines 3 and 4 wait for it. */
+    fun submitSearch() { submitted.value = Submitted(query.value.trim(), submitted.value.nonce + 1) }
+
+    /** Engines that the owner can pick now: 3 needs its model (M2). */
+    val availableEngines: StateFlow<List<SearchEngine>> = modelManager.state.map { m -> SearchEngine.entries.filter { !it.needsModel || m.installed } }.distinctUntilChanged().hold(SearchEngine.entries.filter { !it.needsModel })
+
+    val modelState: StateFlow<ModelState> = modelManager.state
+    fun downloadModel() = modelManager.start()
+    fun pauseModelDownload() = modelManager.pause()
+    fun deleteModel() { viewModelScope.launch(Dispatchers.IO) { app.deleteModel() } }
+
+    /** How far the pages of the current project are prepared for meaning search (M3), or null. */
+    val prepareProgress: StateFlow<ch.max.exampdfsearch.meaning.PrepareProgress?> =
+        combine(currentProject, meaningProgress.progress) { p, m -> p?.let { m[it.id] } }.hold(null)
     fun setFilter(labelId: Long?) { filterLabelId.value = labelId }
 
     private val synonymRefresh = MutableStateFlow(0)
@@ -200,7 +234,7 @@ class MainViewModel(
     private val lineBreaks = Regex("\\s+")
 
     private data class PdfCtx(val name: String, val label: LabelUi?, val labelPosition: Int?)
-    private data class SearchInput(val project: ProjectUi?, val text: String, val engine: SearchEngine, val filter: Long?)
+    private data class SearchInput(val project: ProjectUi?, val text: String, val engine: SearchEngine, val filter: Long?, val nonce: Int = 0)
     private data class SearchEnv(val synonyms: SynonymList, val pdfs: Map<Long, PdfCtx>, val indexVersion: Int)
 
     /** Name, label and label position of every PDF that can be opened. Only changes when one of these changes. */
@@ -214,24 +248,60 @@ class MainViewModel(
 
     private val typedQuery: Flow<String> = query.debounce { if (it.isBlank()) 0L else RankingConfig.TYPING_PAUSE_MS }.distinctUntilChanged()
 
+    /** The text to search for: what is typed (engines 1 and 2), or what was sent with the Search button (engines 3 and 4). */
+    private val searchText: Flow<Pair<String, Int>> = combine(typedQuery, query, submitted, engine) { typed, now, sent, e ->
+        if (e.startsOnButton) (if (now.isBlank()) "" else sent.text) to sent.nonce else typed to 0
+    }.distinctUntilChanged()
+
     val searchState: StateFlow<SearchUiState> = combine(
-        combine(currentProject, typedQuery, engine, filter) { p, q, e, f -> SearchInput(p, q, e, f) },
+        combine(currentProject, searchText, engine, filter) { p, q, e, f -> SearchInput(p, q.first, e, f, q.second) },
         combine(synonymText.map { SynonymList.parse(it) }, searchContext, indexVersion) { s, c, v -> SearchEnv(s, c, v) },
     ) { input, env -> input to env }
-        .mapLatest { (input, env) -> runSearch(input, env) }
+        .transformLatest { (input, env) ->
+            val project = input.project
+            if (project == null || input.text.isBlank()) { emit(SearchUiState(query = input.text)); return@transformLatest }
+            val keyword = withContext(Dispatchers.Default) { keywordSearch(input, env, project) }
+            if (!input.engine.startsOnButton) { emit(toUi(input, project, env, keyword.first, keyword.second, null)); return@transformLatest }
+            // Engines 3 and 4: the pages with the words come at once, the pages by meaning a moment later.
+            emit(toUi(input, project, env, keyword.first, keyword.second, "Looking for pages with the same meaning…"))
+            emit(withContext(Dispatchers.Default) { withMeaning(input, project, env, keyword.first) })
+        }
         .hold(SearchUiState())
 
-    private suspend fun runSearch(input: SearchInput, env: SearchEnv): SearchUiState = withContext(Dispatchers.Default) {
-        val project = input.project
-        if (project == null || input.text.isBlank()) return@withContext SearchUiState(query = input.text)
+    private fun allowedPdfs(input: SearchInput, env: SearchEnv): Set<Long>? =
+        input.filter?.let { id -> env.pdfs.filterValues { it.label?.id == id }.keys }
+
+    private fun keywordSearch(input: SearchInput, env: SearchEnv, project: ProjectUi): Pair<SearchOutcome, List<RankedHit>> {
         val started = System.nanoTime()
-        val allowed = input.filter?.let { id -> env.pdfs.filterValues { it.label?.id == id }.keys }
-        val outcome = searchService.search(project.id, input.text, input.engine, env.synonyms, allowed)
-        val store = indexes.get(project.id)
-        val ranked = Ranker.rank(outcome.hits) { env.pdfs[it]?.labelPosition }
-            .filter { it.hit.pdfId in env.pdfs }.take(RankingConfig.MAX_RESULTS)
+        val outcome = searchService.search(project.id, input.text, input.engine, env.synonyms, allowedPdfs(input, env))
+        val ranked = Ranker.rank(outcome.hits) { env.pdfs[it]?.labelPosition }.filter { it.hit.pdfId in env.pdfs }.take(RankingConfig.MAX_RESULTS)
         android.util.Log.i("Search", "\"${input.text}\" (engine ${input.engine.number}): ${ranked.size} hits in ${(System.nanoTime() - started) / 1_000_000} ms")
-        SearchUiState(
+        return outcome to ranked
+    }
+
+    /** Engines 3 and 4: mixes the keyword hits with the pages found by meaning. If meaning search cannot run, the keyword hits stay and a line says why (R6). */
+    private fun withMeaning(input: SearchInput, project: ProjectUi, env: SearchEnv, outcome: SearchOutcome): SearchUiState {
+        val started = System.nanoTime()
+        val store = indexes.get(project.id)
+        return try {
+            val found = meaning.search(project.id, input.text, allowedPdfs(input, env)).filter { it.pdfId in env.pdfs }
+            val ranked = Ranker.rankMixed(outcome.hits, found, { env.pdfs[it]?.labelPosition }) { m -> meaningSnippet(store.pageText(m.pdfId, m.page), m) }
+                .filter { it.hit.pdfId in env.pdfs }.take(RankingConfig.MAX_RESULTS)
+            android.util.Log.i("Search", "\"${input.text}\" (engine ${input.engine.number}): ${ranked.size} hits with meaning in ${(System.nanoTime() - started) / 1_000_000} ms")
+            val (done, total) = store.vectorProgress()
+            toUi(input, project, env, outcome, ranked, if (done < total) "Meaning search is still preparing the pages ($done of $total). Some pages may be missing." else null)
+        } catch (e: Throwable) {
+            val ranked = Ranker.rank(outcome.hits) { env.pdfs[it]?.labelPosition }.filter { it.hit.pdfId in env.pdfs }.take(RankingConfig.MAX_RESULTS)
+            toUi(input, project, env, outcome, ranked, (e as? ch.max.exampdfsearch.meaning.MeaningUnavailable)?.message ?: "Meaning search did not work. The pages with your words are shown.")
+        }
+    }
+
+    private fun meaningSnippet(pageText: String?, m: MeaningHit): String =
+        pageText?.let { Passages.split(it).getOrNull(m.passage) }?.replace(lineBreaks, " ")?.take(220)?.let { if (it.length == 220) "$it…" else it }.orEmpty()
+
+    private fun toUi(input: SearchInput, project: ProjectUi, env: SearchEnv, outcome: SearchOutcome, ranked: List<RankedHit>, notice: String?): SearchUiState {
+        val store = indexes.get(project.id)
+        return SearchUiState(
             query = input.text,
             results = ranked.map { r ->
                 val ctx = env.pdfs.getValue(r.hit.pdfId)
@@ -239,10 +309,10 @@ class MainViewModel(
                 SearchResultUi(
                     pdfId = r.hit.pdfId, name = ctx.name, label = ctx.label, page = r.hit.page, snippet = Words.pieces(r.hit.snippet).map { it.copy(text = it.text.replace(lineBreaks, " ")) },
                     bySynonym = r.hit.bySynonym, fromScan = info?.source == PageSource.OCR, hardToRead = info?.hardToRead == true,
-                    fromTex = TexPages.isTex(r.hit.page),
+                    fromTex = TexPages.isTex(r.hit.page), byMeaning = r.hit.byMeaning,
                 )
             },
-            corrections = outcome.corrections, match = outcome.match, projectId = project.id,
+            corrections = outcome.corrections, match = outcome.match, projectId = project.id, notice = notice,
         )
     }
 
@@ -331,6 +401,7 @@ class MainViewModel(
     fun attachTex(pdfId: Long, text: String) {
         viewModelScope.launch {
             val n = texRepo.attach(pdfId, text)
+            if (n > 0 && app.modelFiles.installed()) currentProject.value?.let { ch.max.exampdfsearch.meaning.MeaningWorker.schedule(app, it.id) }
             importMessage.value = if (n == 0) "That .tex file has no text to search." else "The .tex file is attached. Its text can be found now."
         }
     }

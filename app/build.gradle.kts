@@ -23,6 +23,8 @@ android {
         versionCode = 1
         versionName = "0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // The only device is an arm64 tablet. This also keeps the app file smaller.
+        ndk { abiFilters += "arm64-v8a" }
     }
 
     buildTypes {
@@ -44,6 +46,7 @@ dependencies {
     implementation(libs.androidx.sqlite.bundled)
     implementation(libs.mlkit.text)
     implementation(libs.pdfium.android)
+    implementation(libs.litertlm.android)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.foundation)

@@ -65,6 +65,9 @@ fun MainScreen(vm: MainViewModel) {
     val labelMessage by vm.labelMessage.collectAsStateWithLifecycle()
     val tabs by vm.tabs.collectAsStateWithLifecycle()
     val searchState by vm.searchState.collectAsStateWithLifecycle()
+    val availableEngines by vm.availableEngines.collectAsStateWithLifecycle()
+    val modelState by vm.modelState.collectAsStateWithLifecycle()
+    val prepareProgress by vm.prepareProgress.collectAsStateWithLifecycle()
     val query by vm.query.collectAsStateWithLifecycle()
     val engine by vm.engine.collectAsStateWithLifecycle()
     val filter by vm.filter.collectAsStateWithLifecycle()
@@ -146,6 +149,8 @@ fun MainScreen(vm: MainViewModel) {
                 dark = c.isDark, onDark = vm::setDark,
                 darkPages = appearance.darkPdfPages, onDarkPages = vm::setDarkPdfPages,
                 hasProject = current != null,
+                modelState = modelState, prepare = prepareProgress,
+                onDownloadModel = vm::downloadModel, onPauseDownload = vm::pauseModelDownload, onDeleteModel = vm::deleteModel,
                 modifier = Modifier.weight(1f).windowInsetsPadding(WindowInsets.navigationBars),
             )
             return@Column
@@ -173,7 +178,7 @@ fun MainScreen(vm: MainViewModel) {
                 )
             }
             SearchColumn(
-                labels = labels, state = searchState, query = query, engine = engine, filter = filter, readingNote = readingNote,
+                labels = labels, state = searchState, query = query, engine = engine, availableEngines = availableEngines, onSearch = vm::submitSearch, filter = filter, readingNote = readingNote,
                 selected = hitNav.current,
                 onQuery = vm::setQuery, onEngine = vm::setEngine, onFilter = vm::setFilter, onOpen = vm::openResult,
                 onSynonyms = { showSynonyms = true },

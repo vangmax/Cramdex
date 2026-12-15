@@ -8,6 +8,22 @@ object RankingConfig {
     /** A page found only through the synonym list counts this much of an exact match. */
     const val SYNONYM_FACTOR = 0.8
 
+    /** Engines 3 and 4: relevance = KEYWORD_WEIGHT * keyword score + MEANING_WEIGHT * meaning score (REQUIREMENTS, Ranking). */
+    const val KEYWORD_WEIGHT = 0.5
+    const val MEANING_WEIGHT = 0.5
+
+    /**
+     * A cosine below this is "not related" and gives a meaning score of 0. The scale from this value up to the best
+     * cosine of the search is the meaning score 0 to 1. Tune it on real PDFs: higher = fewer, safer meaning hits.
+     */
+    const val MEANING_FLOOR = 0.35
+
+    /** Best pages taken from the meaning search before they are mixed with the keyword hits. */
+    const val MEANING_CANDIDATES = 40
+
+    /** A page with an engine-3 relevance below this is not shown if it has no keyword hit. */
+    const val MEANING_MIN_RELEVANCE = 0.25
+
     /** Pause after the last key before engines 1 and 2 search (S1). */
     const val TYPING_PAUSE_MS = 200L
 

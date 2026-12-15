@@ -16,6 +16,12 @@ import ch.max.exampdfsearch.search.IndexProcessor
 import ch.max.exampdfsearch.search.IndexStores
 import ch.max.exampdfsearch.search.SearchService
 import ch.max.exampdfsearch.search.SynonymRepository
+import ch.max.exampdfsearch.meaning.MeaningIndexer
+import ch.max.exampdfsearch.meaning.MeaningProgress
+import ch.max.exampdfsearch.meaning.MeaningService
+import ch.max.exampdfsearch.meaning.MeaningWorker
+import ch.max.exampdfsearch.meaning.ModelFiles
+import ch.max.exampdfsearch.meaning.ModelManager
 import ch.max.exampdfsearch.importer.ImportProcessor
 import ch.max.exampdfsearch.importer.ImportRepository
 import ch.max.exampdfsearch.importer.ImportWorker
@@ -42,6 +48,11 @@ class ExamPdfApp : Application() {
     val texRepository by lazy { TexRepository(database, filesDir, indexStores) }
     val searchService by lazy { SearchService(indexStores) }
     val synonymRepository by lazy { SynonymRepository(filesDir) }
+    val modelFiles by lazy { ModelFiles(filesDir) }
+    val modelManager by lazy { ModelManager(this, modelFiles) }
+    val meaningProgress by lazy { MeaningProgress() }
+    val meaningService by lazy { MeaningService(modelFiles, indexStores, java.io.File(cacheDir, "litert")) }
+    val meaningIndexer by lazy { MeaningIndexer(indexStores, meaningService, meaningProgress) }
     val importController by lazy { ImportController(this, importRepository, SourceScanner(this)) }
 
     override fun onCreate() {
@@ -49,6 +60,21 @@ class ExamPdfApp : Application() {
         // I5: reading continues after a restart. WorkManager keeps its own queue; this also covers a lost one.
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             database.pdfs().projectsWithPending().forEach { ImportWorker.schedule(this@ExamPdfApp, it) }
+            // Meaning search: pages that still have no data are prepared (M3). Does nothing without a model.
+            if (modelFiles.installed()) onModelInstalled()
         }
+    }
+
+    /** The model is there (just downloaded, or found at start): prepare the pages of all projects in the background (M3). */
+    suspend fun onModelInstalled() {
+        database.projects().ids().forEach { MeaningWorker.schedule(this, it) }
+    }
+
+    /** Deletes the model and everything made with it. Engines 1 and 2 are not touched (acceptance test 10). */
+    suspend fun deleteModel() {
+        modelManager.delete()
+        meaningService.release()
+        database.projects().ids().forEach { indexStores.get(it).clearVectors(); meaningProgress.forget(it) }
+        database.projects().resetEnginesFrom(3)
     }
 }

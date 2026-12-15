@@ -59,6 +59,8 @@ fun SearchColumn(
     state: SearchUiState,
     query: String,
     engine: SearchEngine,
+    availableEngines: List<SearchEngine>,
+    onSearch: () -> Unit,
     filter: Long?,
     readingNote: String?,
     selected: Int?,
@@ -90,7 +92,7 @@ fun SearchColumn(
                         textStyle = AppText.searchField.copy(color = c.text),
                         cursorBrush = SolidColor(c.text),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
+                        keyboardActions = KeyboardActions(onSearch = { keyboard?.hide(); onSearch() }),
                         modifier = Modifier.weight(1f).height(50.dp).border(2.dp, c.accent, shape),
                         decorationBox = { inner ->
                             Box(Modifier.fillMaxWidth().height(50.dp).padding(horizontal = 14.dp), contentAlignment = Alignment.CenterStart) {
@@ -98,6 +100,9 @@ fun SearchColumn(
                                 inner()
                             }
                         },
+                    )
+                    if (engine.startsOnButton) AppButton(
+                        "Search", { keyboard?.hide(); onSearch() }, c.onAccent, fill = c.accent, enabled = query.isNotBlank(), border = c.accent, minHeight = 50.dp, horizontalPadding = 14.dp,
                     )
                     AppButton("Clear", { onQuery("") }, c.text, enabled = query.isNotEmpty(), border = c.line, minHeight = 50.dp, horizontalPadding = 14.dp)
                 }
@@ -125,13 +130,13 @@ fun SearchColumn(
                     AppButton("Synonyms", onSynonyms, c.text, border = c.line, horizontalPadding = 10.dp)
                     AppDropdown(
                         text = engine.title,
-                        options = SearchEngine.entries.map { DropdownOption(it.title) },
-                        onSelect = { onEngine(SearchEngine.entries[it]) },
+                        options = availableEngines.map { DropdownOption(it.title) },
+                        onSelect = { onEngine(availableEngines[it]) },
                     )
                 }
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
-            Results(state, readingNote, selected, showCount = keyboardOpen, onOpen = { focus.clearFocus(); keyboard?.hide(); onOpen(it) }, modifier = Modifier.weight(1f).fillMaxWidth())
+            Results(state, readingNote, engine, query, selected, showCount = keyboardOpen, onOpen = { focus.clearFocus(); keyboard?.hide(); onOpen(it) }, modifier = Modifier.weight(1f).fillMaxWidth())
             // S7: the line is only there with a connection, and not while the keyboard is open. In flight mode it is gone.
             if (!keyboardOpen && online) {
                 Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
@@ -150,7 +155,7 @@ fun SearchColumn(
 }
 
 @Composable
-private fun Results(state: SearchUiState, readingNote: String?, selected: Int?, showCount: Boolean, onOpen: (Int) -> Unit, modifier: Modifier) {
+private fun Results(state: SearchUiState, readingNote: String?, engine: SearchEngine, typed: String, selected: Int?, showCount: Boolean, onOpen: (Int) -> Unit, modifier: Modifier) {
     val c = Theme.colors
     LazyColumn(modifier) {
         // While the keyboard is open the count line of the header is hidden, so it moves into the list.
@@ -162,11 +167,17 @@ private fun Results(state: SearchUiState, readingNote: String?, selected: Int?, 
             val text = state.corrections.joinToString("; ") { (typed, fixed) -> "\"$fixed\" for \"$typed\"" }
             Text("Also looked for $text.", style = AppText.small, color = c.soft, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp))
         }
+        if (state.notice != null) item {
+            Text(state.notice, style = AppText.small, color = c.soft, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp))
+        }
         if (readingNote != null) item {
             Text(readingNote, style = AppText.small, color = c.soft, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp))
         }
         if (state.query.isBlank()) item {
-            Text("Type a word to search all PDFs of this project.", style = AppText.body, color = c.soft, modifier = Modifier.padding(16.dp))
+            Text(
+                if (engine.startsOnButton) "Type a word or a question, then press Search. This engine finds pages with the same meaning." else "Type a word to search all PDFs of this project.",
+                style = AppText.body, color = c.soft, modifier = Modifier.padding(16.dp),
+            )
         } else if (state.results.isEmpty()) item {
             Text(
                 "No page found. Check the spelling, choose another label, or change the search engine.",
@@ -197,6 +208,7 @@ private fun ResultRow(r: SearchResultUi, selected: Boolean, onClick: () -> Unit)
             append(r.label?.name ?: "No label yet")
             if (r.fromTex) append(", found in the .tex file")
             if (r.bySynonym) append(", found by synonym")
+            if (r.byMeaning) append(", found by meaning")
             if (r.hardToRead) append(", scan is hard to read") else if (r.fromScan) append(", read from a scan")
         }
         Text(note, style = AppText.note, color = c.soft)
