@@ -40,23 +40,35 @@ data class SearchOutcome(val hits: List<RawHit>, val corrections: List<Pair<Stri
 class SearchService(private val stores: IndexStores) {
     fun search(projectId: Long, text: String, engine: SearchEngine, synonyms: SynonymList, pdfIds: Set<Long>?): SearchOutcome {
         val store = stores.get(projectId)
-        val plan = QueryBuilder.build(text, store.vocabulary(), if (engine.usesSynonyms) synonyms else SynonymList.EMPTY)
+        val question = engine.startsOnButton
+        val plan = QueryBuilder.build(text, store.vocabulary(), if (engine.usesSynonyms) synonyms else SynonymList.EMPTY, question)
         val plain = plan.plain ?: return SearchOutcome.NONE
 
-        val (base, baseMatch) = run(store, plain, pdfIds)
+        val (base, baseMatch) = run(store, plain, pdfIds, question)
         if (!plan.usedSynonyms) return SearchOutcome(base, plan.corrections, baseMatch)
 
         // A page that only the synonym query finds is marked, and counts less in the ranking.
-        val (withSynonyms, synMatch) = run(store, plan.withSynonyms!!, pdfIds)
+        val (withSynonyms, synMatch) = run(store, plan.withSynonyms!!, pdfIds, question)
         val exact = base.mapTo(HashSet()) { it.pdfId to it.page }
         return SearchOutcome(withSynonyms.map { if ((it.pdfId to it.page) in exact) it else it.copy(bySynonym = true) }, plan.corrections, synMatch)
     }
 
-    /** Pages with all words; if there are none, pages with any of the words. */
-    private fun run(store: IndexStore, match: Match, pdfIds: Set<Long>?): Pair<List<RawHit>, String> {
-        val all = store.search(match.all, pdfIds)
-        if (all.isNotEmpty() || match.any == match.all) return all to match.all
-        return store.search(match.any, pdfIds) to match.any
+    /**
+     * Engines 1 and 2: pages with all words; if there are none, pages with any of the words.
+     * Engines 3 and 4 ([question]): with 1 or 2 words, pages with all of them and nothing else. With 3 or more words
+     * (a question), pages with most of them ([MostWords]): a question rarely has all its words on one page, but
+     * "quantum key distribution" must not find every page with "key".
+     */
+    private fun run(store: IndexStore, match: Match, pdfIds: Set<Long>?, question: Boolean): Pair<List<RawHit>, String> {
+        val need = if (question) MostWords.needed(match.groups.size) else null
+        if (need == null) {
+            val all = store.search(match.all, pdfIds)
+            if (all.isNotEmpty() || match.groups.size == 1 || question) return all to match.all
+            return store.search(match.any, pdfIds) to match.any
+        }
+        val counts = HashMap<Pair<Long, Int>, Int>()
+        for (g in match.groups) for (p in store.pagesWith(g, pdfIds)) counts.merge(p, 1, Int::plus)
+        return MostWords.keep(store.search(match.any, pdfIds), counts, match.groups.size, need) to match.any
     }
 }
 
@@ -71,4 +83,18 @@ class SynonymRepository(private val filesDir: java.io.File) {
         f.parentFile?.mkdirs()
         f.writeText(text.trim() + "\n")
     }
+}
+
+/** Engines 3 and 4: when no page has every word of a longer question, the pages with most of the words. Pure Kotlin. */
+object MostWords {
+    /** How many of [words] a page must have, or null if every word is needed (fewer than 3 words). */
+    fun needed(words: Int): Int? =
+        if (words < 3) null else maxOf(2, kotlin.math.ceil(RankingConfig.MOST_WORDS_SHARE * words).toInt())
+
+    /** The hits on pages with at least [need] of the [words]; the score is scaled by the share of the words found. */
+    fun keep(hits: List<RawHit>, counts: Map<Pair<Long, Int>, Int>, words: Int, need: Int): List<RawHit> =
+        hits.mapNotNull { h ->
+            val have = counts[h.pdfId to h.page] ?: 0
+            if (have < need) null else h.copy(score = h.score * have / words)
+        }.sortedByDescending { it.score }
 }

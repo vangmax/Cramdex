@@ -12,8 +12,12 @@ data class QueryPlan(
     val usedSynonyms: Boolean,
 )
 
-/** An FTS5 MATCH expression with every word needed ([all]), and a looser one with any word ([any]). */
-data class Match(val all: String, val any: String)
+/**
+ * An FTS5 MATCH expression with every word needed ([all]), and a looser one with any word ([any]).
+ * [groups] holds one expression per word (with its typo and synonym alternatives), so a search can count how many of the
+ * words a page has.
+ */
+data class Match(val all: String, val any: String, val groups: List<String> = listOf(all))
 
 /**
  * Turns what the owner types into FTS5 queries. Pure Kotlin.
@@ -21,15 +25,18 @@ data class Match(val all: String, val any: String)
  * - The last word also matches as the start of a longer word, because it may still be typed.
  * - A word that exists nowhere gets its close spellings as alternatives.
  * - With synonyms, a word or phrase of the list gets the other members of its group as alternatives.
+ * - [question] (engines 3 and 4, which search on the button): small words ([StopWords]) are left out and the last word is
+ *   not a prefix, because the owner has finished typing ("recipe" must not find "reciprocity").
  */
 object QueryBuilder {
-    fun build(text: String, vocabulary: Vocabulary?, synonyms: SynonymList): QueryPlan {
-        val tokens = Words.split(text)
+    fun build(text: String, vocabulary: Vocabulary?, synonyms: SynonymList, question: Boolean = false): QueryPlan {
+        val typed = Words.split(text)
+        val tokens = if (question) StopWords.content(typed) else typed
         if (tokens.isEmpty()) return QueryPlan(null, null, emptyList(), false)
 
         val corrections = ArrayList<Pair<String, String>>()
         val plainGroups = tokens.mapIndexed { i, token ->
-            val last = i == tokens.lastIndex
+            val last = i == tokens.lastIndex && !question
             val alts = ArrayList<String>()
             val known = vocabulary == null || token in vocabulary || (last && vocabulary.hasPrefix(token))
             if (!known) vocabulary?.closeSpellings(token)?.forEach { alts += term(it, false); corrections += token to it }
@@ -58,8 +65,8 @@ object QueryBuilder {
             if (!matched) { synGroups += plainGroups[i]; i++ }
         }
 
-        val plain = Match(plainGroups.joinToString(" AND "), plainGroups.joinToString(" OR "))
-        val syn = Match(synGroups.joinToString(" AND "), synGroups.joinToString(" OR "))
+        val plain = Match(plainGroups.joinToString(" AND "), plainGroups.joinToString(" OR "), plainGroups)
+        val syn = Match(synGroups.joinToString(" AND "), synGroups.joinToString(" OR "), synGroups)
         return QueryPlan(plain, if (usedSynonyms) syn else plain, corrections, usedSynonyms)
     }
 

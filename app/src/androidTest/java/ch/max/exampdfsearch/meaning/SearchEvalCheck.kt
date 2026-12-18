@@ -60,13 +60,21 @@ class SearchEvalCheck {
             var noneShown = 0; var noneMeaning = 0; var noneCount = 0; var msSum = 0L
             for (q in questions) {
                 val t0 = System.nanoTime()
-                val ranked: List<RankedHit> = if (engine == "3") p.engine3(service, q.query).ranked else p.engine2(q.query)
+                val e3 = if (engine == "3") p.engine3(service, q.query) else null
+                val ranked: List<RankedHit> = e3?.ranked ?: p.engine2(q.query)
                 val ms = (System.nanoTime() - t0) / 1_000_000
                 msSum += ms
                 val keys = ranked.map { it.hit.pdfId to it.hit.page }
                 val allRelevant = q.groups.flatMap { it.first }.toSet()
                 val sureGroups = q.groups.filter { it.second }.map { it.first }
                 fun mark(k: Pair<Long, Int>) = if (k in allRelevant) "+" else "-"
+                if (e3 != null) {
+                    // Data to choose the meaning limits: the best pages by meaning with their z, + = expected page, k = has the words.
+                    val kw = e3.outcome.hits.map { it.pdfId to it.page }.toSet()
+                    log("Z ${q.kind} ${q.id}: kw=${kw.size} " + e3.meaning.take(15).joinToString(" ") { m ->
+                        "${mark(m.pdfId to m.page)}${if ((m.pdfId to m.page) in kw) "k" else ""}${"%.2f".format(m.z)}/${"%.3f".format(m.score)}"
+                    })
+                }
                 val top = ranked.take(8).joinToString(" ") { r ->
                     "${mark(r.hit.pdfId to r.hit.page)}${p.short(r.hit.pdfId).take(22)}:${r.hit.page + 1}${if (r.hit.byMeaning) "[m]" else ""}"
                 }

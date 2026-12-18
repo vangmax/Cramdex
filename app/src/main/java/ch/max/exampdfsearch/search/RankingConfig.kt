@@ -13,21 +13,26 @@ object RankingConfig {
     const val MEANING_WEIGHT = 0.5
 
     /**
-     * If even the best page has a cosine below this, the question is not related to any page and meaning gives nothing.
-     * Measured on the Tab S9 with EmbeddingGemma 2 and 53 PDFs: real questions peak at 0.77 to 0.81, unrelated ones
-     * ("capital of France", "banana bread") at 0.61 to 0.63. The cosines of one search are close together, so the
-     * meaning score is relative to the best page, see [MEANING_RANGE].
+     * Meaning is measured by how far a page stands out from all pages of the search (z, see MeaningHit), not by its raw
+     * cosine: cosines bunch together and an unrelated question still has a "best" page. Measured on the Tab S9 with the
+     * owner's 53 PDFs and the test list (docs/search-test-list.md, 2026-12-18): for questions whose answer is not in the
+     * PDFs no page goes above z 3.1; the right pages found only by meaning are at z 3.6 to 5.3.
+     * A page at [MEANING_Z_ZERO] or below gets a meaning score of 0, a page at [MEANING_Z_FULL] or above gets 1.
      */
-    const val MEANING_MIN_BEST = 0.66
+    const val MEANING_Z_ZERO = 2.5
+    const val MEANING_Z_FULL = 5.0
 
-    /** A page this far (in cosine) below the best page, or more, gets a meaning score of 0. The best page gets 1. */
-    const val MEANING_RANGE = 0.06
+    /** A page without the words is shown only if it stands out at least this much by meaning. */
+    const val MEANING_Z_ONLY = 3.5
 
     /** Best pages taken from the meaning search before they are mixed with the keyword hits. */
     const val MEANING_CANDIDATES = 40
 
-    /** A page with an engine-3 relevance below this is not shown if it has no keyword hit. */
-    const val MEANING_MIN_RELEVANCE = 0.25
+    /**
+     * Engines 3 and 4: if no page has every word of a question with 3 or more words, a page needs at least this share
+     * of them (and at least 2). 3 words: 2, 4 words: 3, 5 words: 3, 6 words: 4.
+     */
+    const val MOST_WORDS_SHARE = 0.6
 
     /** Pause after the last key before engines 1 and 2 search (S1). */
     const val TYPING_PAUSE_MS = 200L

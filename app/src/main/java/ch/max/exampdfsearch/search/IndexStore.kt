@@ -193,6 +193,17 @@ class IndexStore(private val file: File) {
         }
     }
 
+    /** All pages that match an FTS5 [match] expression, without score or snippet (fast). Only pages of [pdfIds] if given. */
+    fun pagesWith(match: String, pdfIds: Set<Long>? = null): Set<Pair<Long, Int>> {
+        if (pdfIds != null && pdfIds.isEmpty()) return emptySet()
+        val filter = if (pdfIds == null) "" else " AND pdf_id IN (${pdfIds.joinToString(",")})"
+        return try {
+            read { query("SELECT pdf_id, page FROM page_fts WHERE page_fts MATCH ?$filter", match) { it.getLong(0) to it.getLong(1).toInt() } }.toHashSet()
+        } catch (e: SQLiteException) {
+            emptySet()
+        }
+    }
+
     /** The text of a page with the matches of [match] marked with [Words.START] and [Words.END], or null if the page is not indexed. */
     fun highlighted(pdfId: Long, page: Int, match: String): String? = try {
         read {

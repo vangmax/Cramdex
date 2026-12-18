@@ -37,8 +37,13 @@ object VectorMath {
 /** One passage vector with where it came from. [passage] is the number of the passage on the page (0, 1, ...). */
 class PassageVector(val pdfId: Long, val page: Int, val passage: Int, val vector: FloatArray)
 
-/** A page found by meaning. [score] is the cosine of its best passage, about 0 to 1. */
-data class MeaningHit(val pdfId: Long, val page: Int, val passage: Int, val score: Double)
+/**
+ * A page found by meaning. [score] is the cosine of its best passage, about 0 to 1.
+ * [z] says how far the page stands out from all pages of this search: (score - mean) / standard deviation, taken over the
+ * best passage of every page that could be found. Cosines of one search bunch together (0.6 to 0.9), so a raw cosine says
+ * little; a page 3 or more deviations above the others really stands out.
+ */
+data class MeaningHit(val pdfId: Long, val page: Int, val passage: Int, val score: Double, val z: Double = 0.0)
 
 /** All passage vectors of a project in one array, for a fast comparison with the question. */
 class VectorMatrix(private val pdfIds: LongArray, private val pages: IntArray, private val passages: IntArray, private val data: FloatArray, val dimension: Int) {
@@ -55,10 +60,18 @@ class VectorMatrix(private val pdfIds: LongArray, private val pages: IntArray, p
             val old = bestOfPage[key]
             if (old == null || score > old.score) bestOfPage[key] = MeaningHit(pdfIds[i], pages[i], passages[i], score)
         }
+        val (mean, sd) = meanAndDeviation(bestOfPage.values.map { it.score })
         return bestOfPage.values.sortedWith(compareByDescending<MeaningHit> { it.score }.thenBy { it.pdfId }.thenBy { it.page }).take(limit)
+            .map { it.copy(z = if (sd > 0) (it.score - mean) / sd else 0.0) }
     }
 
     companion object {
+        fun meanAndDeviation(values: List<Double>): Pair<Double, Double> {
+            if (values.isEmpty()) return 0.0 to 0.0
+            val mean = values.average()
+            return mean to Math.sqrt(values.sumOf { (it - mean) * (it - mean) } / values.size)
+        }
+
         val EMPTY = VectorMatrix(LongArray(0), IntArray(0), IntArray(0), FloatArray(0), 0)
 
         fun of(list: List<PassageVector>): VectorMatrix {

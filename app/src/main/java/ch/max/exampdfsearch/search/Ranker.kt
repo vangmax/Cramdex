@@ -41,8 +41,9 @@ object Ranker {
     /**
      * Engines 3 and 4. Mixes the keyword hits with the pages found by meaning (REQUIREMENTS, Ranking):
      * `relevance = 0.5 * keyword + 0.5 * meaning`, a synonym hit counts 0.8 in its keyword part, then the label bonus.
-     * Both scores are scaled to 0 to 1 for this search. The meaning score is 1 for the best page and falls to 0 at
-     * [RankingConfig.MEANING_RANGE] below it. If even the best page is below [RankingConfig.MEANING_MIN_BEST], nothing is related.
+     * Both scores are 0 to 1. The keyword score is scaled so the best page of this search is 1. The meaning score comes
+     * from how far a page stands out from all pages ([MeaningHit.z], see [RankingConfig.MEANING_Z_ZERO]), so a question
+     * that fits no page gives no meaning at all. A page without the words is shown only from [RankingConfig.MEANING_Z_ONLY].
      * [meaningSnippet] gives the text to show for a page that has no keyword hit.
      */
     fun rankMixed(
@@ -52,10 +53,7 @@ object Ranker {
         meaningSnippet: (MeaningHit) -> String,
     ): List<RankedHit> {
         val bestKeyword = keyword.maxOfOrNull { it.score } ?: 0.0
-        val bestCosine = meaning.maxOfOrNull { it.score } ?: 0.0
-        val related = bestCosine >= RankingConfig.MEANING_MIN_BEST
-        fun meaningScore(h: MeaningHit): Double = if (!related) 0.0 else (1.0 - (bestCosine - h.score) / RankingConfig.MEANING_RANGE).coerceIn(0.0, 1.0)
-        val meaningByPage = meaning.associateBy { it.pdfId to it.page }
+        val meaningByPage = meaning.groupBy { it.pdfId to it.page }.mapValues { (_, l) -> l.maxBy { it.z } }
         val keywordByPage = keyword.associateBy { it.pdfId to it.page }
 
         val ranked = ArrayList<RankedHit>()
@@ -65,12 +63,16 @@ object Ranker {
             val relevance = RankingConfig.KEYWORD_WEIGHT * kw + RankingConfig.MEANING_WEIGHT * mn
             ranked += RankedHit(h, relevance, RankingConfig.labelBonus(labelPosition(h.pdfId)))
         }
-        for (m in meaning) {
+        for (m in meaningByPage.values) {
             if ((m.pdfId to m.page) in keywordByPage) continue
+            if (m.z < RankingConfig.MEANING_Z_ONLY) continue
             val relevance = RankingConfig.MEANING_WEIGHT * meaningScore(m)
-            if (relevance < RankingConfig.MEANING_MIN_RELEVANCE * RankingConfig.MEANING_WEIGHT) continue
             ranked += RankedHit(RawHit(m.pdfId, m.page, meaningSnippet(m), 0.0, byMeaning = true), relevance, RankingConfig.labelBonus(labelPosition(m.pdfId)))
         }
         return ranked.sortedWith(compareByDescending<RankedHit> { it.final }.thenBy { it.hit.pdfId }.thenBy { it.hit.page })
     }
+
+    /** 0 at [RankingConfig.MEANING_Z_ZERO] or below, 1 at [RankingConfig.MEANING_Z_FULL] or above, a straight line between. */
+    fun meaningScore(h: MeaningHit): Double =
+        ((h.z - RankingConfig.MEANING_Z_ZERO) / (RankingConfig.MEANING_Z_FULL - RankingConfig.MEANING_Z_ZERO)).coerceIn(0.0, 1.0)
 }

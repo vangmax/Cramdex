@@ -73,6 +73,11 @@ What the baseline shows:
 |---|---|---|---|---|---|---|
 | Baseline | 0.487 | 0.707 | 0.811 | 0.711 | 51.8 (8.4) | cap 60 |
 | 1: rotation fix, cap 200 | 0.487 | 0.707 | 0.846 | 0.711 | 143.8 (16.2) | all 136 OFDM pages shown; the cap was hiding junk of the keyword OR fallback, which step 2 removes |
+| 2: question words, z gate | 0.527 | 0.717 | 0.758 | 0.810 | 1.8 (0.0) | small words out, no prefix, no OR fallback (3+ words: most of the words), meaning-only pages need z >= 3.5 |
+
+Step 2 lost some right pages from longer lists (alias, rls, gold, diversity, tcm: R@60 lower): their pages have neither
+all words nor z >= 3.5. The checker of step 4 should look at a wider set of candidates and win them back.
+The z numbers per question are logged as `Z <kind> <id>: ...` lines by SearchEvalCheck (+ = expected page, k = has the words).
 
 Step 1 also fixed the yellow marks on turned slide pages (`pdf/PageRotation.kt`, check `TextBoxCheck#rotatedSlideWordStaysOnOneLine`
 passes on the tablet). The suspected second highlight problem (main p8, solutions11 p1) is not real: the page text and the index
