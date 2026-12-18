@@ -1,0 +1,59 @@
+package ch.max.exampdfsearch.meaning
+
+import android.content.Context
+import ch.max.exampdfsearch.data.AppDatabase
+import ch.max.exampdfsearch.search.IndexStores
+import ch.max.exampdfsearch.search.RankedHit
+import ch.max.exampdfsearch.search.Ranker
+import ch.max.exampdfsearch.search.RankingConfig
+import ch.max.exampdfsearch.search.SearchEngine
+import ch.max.exampdfsearch.search.SearchOutcome
+import ch.max.exampdfsearch.search.SearchService
+import ch.max.exampdfsearch.search.SynonymList
+
+/**
+ * Helper for manual checks on the owner's real project (only reads): PDF names, label positions, and engine 3 run the
+ * same way as MainViewModel.withMeaning (keyword hits + meaning hits, Ranker.rankMixed, cap at MAX_RESULTS).
+ */
+class RealProject(ctx: Context, val projectId: Long = 1) {
+    val stores = IndexStores(ctx.filesDir)
+    val store = stores.get(projectId)
+
+    /** pdfId to original file name, and pdfId to label position (null without label). */
+    val names = HashMap<Long, String>()
+    val labelPos = HashMap<Long, Int?>()
+
+    init {
+        val db = AppDatabase.create(ctx)
+        db.openHelper.readableDatabase.query(
+            "SELECT p.id, p.originalName, l.position FROM pdf_files p LEFT JOIN labels l ON l.id = p.labelId WHERE p.projectId = $projectId",
+        ).use { c ->
+            while (c.moveToNext()) {
+                names[c.getLong(0)] = c.getString(1)
+                labelPos[c.getLong(0)] = if (c.isNull(2)) null else c.getInt(2)
+            }
+        }
+        db.close()
+    }
+
+    fun idOf(fileName: String): Long? = names.entries.firstOrNull { it.value == fileName }?.key
+
+    fun short(pdfId: Long): String = (names[pdfId] ?: "pdf$pdfId").removeSuffix(".pdf").replace("Course_", "").replace("Course ", "")
+
+    class Engine3(val outcome: SearchOutcome, val meaning: List<MeaningHit>, val ranked: List<RankedHit>, val all: List<RankedHit>, val ms: Long)
+
+    /** Engine 3 exactly as the app runs it (no label filter, empty synonym list as on the tablet). */
+    fun engine3(service: MeaningService, q: String): Engine3 {
+        val t0 = System.nanoTime()
+        val outcome = SearchService(stores).search(projectId, q, SearchEngine.MEANING_SEARCH, SynonymList.EMPTY, null)
+        val found = service.search(projectId, q, null)
+        val all = Ranker.rankMixed(outcome.hits, found, { labelPos[it] }) { "" }
+        return Engine3(outcome, found, all.take(RankingConfig.MAX_RESULTS), all, (System.nanoTime() - t0) / 1_000_000)
+    }
+
+    /** Engine 2 (keyword only) as the app runs it. */
+    fun engine2(q: String): List<RankedHit> {
+        val outcome = SearchService(stores).search(projectId, q, SearchEngine.SYNONYM_SEARCH, SynonymList.EMPTY, null)
+        return Ranker.rank(outcome.hits) { labelPos[it] }.take(RankingConfig.MAX_RESULTS)
+    }
+}

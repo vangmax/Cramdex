@@ -50,18 +50,16 @@ class PdfiumEngine(context: Context) : PdfEngine {
             page(doc, index) { page ->
                 val w = page.getPageWidthPoint().toFloat()
                 val h = page.getPageHeightPoint().toFloat()
+                val rotation = page.getPageRotation()
                 page.openTextPage()!!.use { tp ->
                     val n = tp.textPageCountChars()
                     val text = if (n > 0) tp.textPageGetText(0, n) ?: "" else ""
                     val boxes = ArrayList<TextBox>(n)
                     for (i in 0 until n) {
                         val r = tp.textPageGetCharBox(i)!!
-                        // PDF coordinates start at the bottom left; the box is turned to start at the top left.
-                        boxes += TextBox(
-                            tp.textPageGetUnicode(i).toString(),
-                            minOf(r.left, r.right) / w, 1f - maxOf(r.top, r.bottom) / h,
-                            maxOf(r.left, r.right) / w, 1f - minOf(r.top, r.bottom) / h,
-                        )
+                        // PDF coordinates of the unturned page; turned into fractions of the page as it is shown.
+                        val s = PageRotation.toShown(r.left, r.top, r.right, r.bottom, rotation, w, h)
+                        boxes += TextBox(tp.textPageGetUnicode(i).toString(), s[0], s[1], s[2], s[3])
                     }
                     PageText(text ?: "", boxes)
                 }

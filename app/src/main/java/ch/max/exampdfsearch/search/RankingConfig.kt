@@ -32,8 +32,11 @@ object RankingConfig {
     /** Pause after the last key before engines 1 and 2 search (S1). */
     const val TYPING_PAUSE_MS = 200L
 
-    /** Most results kept per search. */
-    const val MAX_RESULTS = 60
+    /**
+     * Most results kept per search. Was 60: "OFDM" is on 136 pages, so 76 real pages were cut off (test 2026-12-18).
+     * The list scrolls lazily, so more results cost nothing.
+     */
+    const val MAX_RESULTS = 200
 
     /** Pages read from the index before the filter and the ranking. Larger than [MAX_RESULTS] so the label bonus can move pages up. */
     const val CANDIDATES = 300
