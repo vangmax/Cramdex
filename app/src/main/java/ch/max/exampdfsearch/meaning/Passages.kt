@@ -38,4 +38,14 @@ object Passages {
         }
         return ranges.map { r -> words.subList(r.first, r.last + 1).joinToString(" ") }
     }
+
+    /** Start of the passage made from what was read from the page picture. */
+    const val PICTURE_PREFIX = "Picture: "
+
+    /**
+     * All passages of a page: those of its text, then those of what was read from its picture (search fix step 3).
+     * The meaning index and the written answer both use this, so passage numbers mean the same in both.
+     */
+    fun ofPage(text: String, picture: String): List<String> =
+        split(text) + if (picture.isBlank()) emptyList() else split(PICTURE_PREFIX + picture)
 }

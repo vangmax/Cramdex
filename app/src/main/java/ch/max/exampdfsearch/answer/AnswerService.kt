@@ -1,6 +1,8 @@
 package ch.max.exampdfsearch.answer
 
 import com.google.ai.edge.litertlm.Backend
+import com.google.ai.edge.litertlm.Content
+import com.google.ai.edge.litertlm.Contents
 import com.google.ai.edge.litertlm.Conversation
 import com.google.ai.edge.litertlm.ConversationConfig
 import com.google.ai.edge.litertlm.Engine
@@ -11,6 +13,9 @@ import com.google.ai.edge.litertlm.SamplerConfig
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 
 /** Why the written answer cannot be made now. The message is shown to the owner (R6). */
@@ -23,39 +28,83 @@ interface AnswerWriter : AutoCloseable {
      * collector stops the writing at once (R4).
      */
     fun write(prompt: String): Flow<String>
+
+    /**
+     * Reads a picture (PNG bytes) with [prompt] and returns the whole reply (search fix step 3). Blocks until done; waits
+     * while a written answer is being made. Throws [AnswerUnavailable] if this model cannot read pictures.
+     */
+    suspend fun describe(png: ByteArray, prompt: String, maxTokens: Int): String =
+        throw AnswerUnavailable("This model cannot read pictures.")
 }
 
 /**
  * Gemma 4 E2B through LiteRT-LM. On the Tab S9 the GPU needed 12 s to load, 1 to 3 s to the first word and 2 to 4 s for
  * a whole answer; the CPU needed 10 s to the first word (docs/answer-model-test.md). If the GPU fails it uses the CPU.
+ * It is loaded with its picture part (vision on the GPU), so it can also read page pictures (search fix step 3); if that
+ * fails it is loaded without it. Only one conversation runs at a time ([turn]): an answer waits for a picture and the
+ * other way round, and the model is only closed between them.
  */
 class LiteRtAnswerWriter(private val modelFile: File, private val cacheDir: File, private var useGpu: Boolean = true) : AnswerWriter {
     private var engine: Engine? = null
+    private var vision = true
+    private val turn = Mutex()
 
     @Synchronized
     private fun engine(): Engine = engine ?: run {
         cacheDir.mkdirs()
-        fun create(gpu: Boolean) = Engine(
-            EngineConfig(modelFile.absolutePath, if (gpu) Backend.GPU() else Backend.CPU(), null, null, AnswerModel.CONTEXT_TOKENS, null, cacheDir.absolutePath),
+        fun create(gpu: Boolean, withVision: Boolean) = Engine(
+            EngineConfig(
+                modelFile.absolutePath, if (gpu) Backend.GPU() else Backend.CPU(), if (withVision) Backend.GPU() else null, null,
+                AnswerModel.CONTEXT_TOKENS, if (withVision) 1 else null, cacheDir.absolutePath,
+            ),
         ).also { it.initialize() }
         val t = System.nanoTime()
-        val e = try { create(useGpu) } catch (e: Throwable) {
-            if (!useGpu) throw e
-            android.util.Log.w("Answer", "GPU failed (${e.message?.take(100)}), using the CPU")
-            useGpu = false
-            create(false)
+        // Try: with pictures on the chosen backend, then without pictures, then on the CPU without pictures.
+        var e: Engine? = null
+        var last: Throwable? = null
+        val tries = buildList {
+            if (vision) add(useGpu to true)
+            add(useGpu to false)
+            if (useGpu) add(false to false)
         }
-        android.util.Log.i("Answer", "model loaded on the ${if (useGpu) "GPU" else "CPU"} in ${(System.nanoTime() - t) / 1_000_000} ms")
+        for ((gpu, withVision) in tries) {
+            try {
+                e = create(gpu, withVision); useGpu = gpu; vision = withVision; break
+            } catch (t: Throwable) {
+                android.util.Log.w("Answer", "loading failed (gpu=$gpu, pictures=$withVision): ${t.message?.take(100)}")
+                last = t
+            }
+        }
+        if (e == null) throw last ?: IllegalStateException("model not loaded")
+        android.util.Log.i("Answer", "model loaded on the ${if (useGpu) "GPU" else "CPU"} (pictures: $vision) in ${(System.nanoTime() - t) / 1_000_000} ms")
         engine = e
         e
+    }
+
+    override suspend fun describe(png: ByteArray, prompt: String, maxTokens: Int): String = turn.withLock {
+        val e = engine()
+        if (!vision) throw AnswerUnavailable("The model was loaded without its picture part.")
+        val conversation = synchronized(this) {
+            e.createConversation(ConversationConfig(samplerConfig = SamplerConfig(1, 1.0, 0.0, 0), maxOutputToken = maxTokens))
+        }
+        try {
+            conversation.sendMessage(Message.user(Contents.of(Content.ImageBytes(png), Content.Text(prompt)))).toString()
+        } finally {
+            runCatching { conversation.close() }
+        }
     }
 
     /** Loads the model now, so the first answer does not wait for it. */
     fun load() { engine() }
 
     override fun write(prompt: String): Flow<String> = callbackFlow {
-        val conversation: Conversation = synchronized(this@LiteRtAnswerWriter) {
-            engine().createConversation(ConversationConfig(samplerConfig = SamplerConfig(40, 0.95, 0.3, 0), maxOutputToken = AnswerModel.MAX_OUTPUT_TOKENS))
+        turn.lock()
+        val conversation: Conversation = try {
+            synchronized(this@LiteRtAnswerWriter) {
+                engine().createConversation(ConversationConfig(samplerConfig = SamplerConfig(40, 0.95, 0.3, 0), maxOutputToken = AnswerModel.MAX_OUTPUT_TOKENS))
+            }
+        } catch (e: Throwable) {
+            turn.unlock(); throw e
         }
         val text = StringBuilder()
         val started = System.nanoTime()
@@ -77,13 +126,20 @@ class LiteRtAnswerWriter(private val modelFile: File, private val cacheDir: File
         awaitClose {
             runCatching { conversation.cancelProcess() }
             runCatching { conversation.close() }
+            turn.unlock()
         }
     }
 
-    @Synchronized
+    /** Frees the model, after the answer or picture that is running now (never under a running conversation). */
     override fun close() {
-        runCatching { engine?.close() }
-        engine = null
+        runBlocking {
+            turn.withLock {
+                synchronized(this@LiteRtAnswerWriter) {
+                    runCatching { engine?.close() }
+                    engine = null
+                }
+            }
+        }
     }
 }
 
@@ -121,6 +177,18 @@ class AnswerService(
 
     /** The answer text so far. Throws [AnswerUnavailable] at once if the model cannot be used. */
     fun answer(prompt: String): Flow<String> = writer().write(prompt)
+
+    /**
+     * True while engine 4 is chosen (set by the screen). Background work (reading page pictures) loads the model too;
+     * when it ends it frees the model again unless it is [wanted], so 2.5 GB are not held for nothing.
+     */
+    @Volatile var wanted: Boolean = false
+
+    /** Reads a page picture (search fix step 3). Throws [AnswerUnavailable] if the model cannot be used. */
+    suspend fun describe(png: ByteArray, prompt: String, maxTokens: Int): String = writer().describe(png, prompt, maxTokens)
+
+    /** Frees the model if the screen does not want it (after background work). */
+    fun releaseIfUnwanted() { if (!wanted) release() }
 
     /** Loads the model now. Safe to call again and from any thread. */
     fun warmUp() { runCatching { writer() } }

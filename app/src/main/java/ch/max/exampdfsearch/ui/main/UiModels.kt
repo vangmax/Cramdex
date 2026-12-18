@@ -62,6 +62,8 @@ data class SearchResultUi(
     val fromTex: Boolean = false,
     /** Found only because the page means the same, not because it has the words (engines 3 and 4). */
     val byMeaning: Boolean = false,
+    /** The words were found only in what was read from the page picture (search fix step 3). */
+    val byPicture: Boolean = false,
 )
 
 /** What the search column shows. [match] is the index query that found the pages, used to mark the words in the viewer. */

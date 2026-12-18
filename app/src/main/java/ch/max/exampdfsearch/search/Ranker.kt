@@ -14,6 +14,8 @@ data class RawHit(
     val bySynonym: Boolean = false,
     /** True if the page was found only by meaning (engines 3 and 4): the words are not on the page. */
     val byMeaning: Boolean = false,
+    /** True if the words were found only in what was read from the page picture (engines 3 and 4, search fix step 3). */
+    val byPicture: Boolean = false,
 )
 
 data class RankedHit(val hit: RawHit, val relevance: Double, val bonus: Double) {

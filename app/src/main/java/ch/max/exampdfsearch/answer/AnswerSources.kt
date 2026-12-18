@@ -10,11 +10,12 @@ object AnswerSources {
     private val word = Regex("[\\p{L}\\p{N}]{3,}")
 
     /**
-     * The passage of [pageText] that fits [question] best. [preferred] is the passage that the meaning search found (if it
-     * did): it is used as it is. Otherwise the passage with most of the words of the question wins, the first one on a tie.
+     * The passage of [pageText] (and of [picture], what was read from the page picture) that fits [question] best.
+     * [preferred] is the passage that the meaning search found (if it did): it is used as it is. Otherwise the passage
+     * with most of the words of the question wins, the first one on a tie.
      */
-    fun bestPassage(question: String, pageText: String, preferred: Int?): String? {
-        val passages = Passages.split(pageText)
+    fun bestPassage(question: String, pageText: String, preferred: Int?, picture: String = ""): String? {
+        val passages = Passages.ofPage(pageText, picture)
         if (passages.isEmpty()) return null
         preferred?.let { p -> passages.getOrNull(p)?.let { return it } }
         val wanted = word.findAll(question.lowercase()).map { it.value }.filter { it !in small }.toSet()

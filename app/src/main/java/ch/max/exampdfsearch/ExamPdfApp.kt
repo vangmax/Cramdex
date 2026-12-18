@@ -64,6 +64,9 @@ class ExamPdfApp : Application() {
     val meaningProgress by lazy { MeaningProgress() }
     val meaningService by lazy { MeaningService(modelFiles, indexStores, java.io.File(cacheDir, "litert")) }
     val meaningIndexer by lazy { MeaningIndexer(indexStores, meaningService, meaningProgress) }
+    /** Search fix step 3: how far the page pictures of each project are read. */
+    val pictureProgress by lazy { MeaningProgress() }
+    val pictureReader by lazy { ch.max.exampdfsearch.answer.PictureReader(database, filesDir, indexStores, pdfEngine, answerService, pictureProgress) }
     val importController by lazy { ImportController(this, importRepository, SourceScanner(this)) }
 
     override fun onCreate() {
@@ -72,7 +75,7 @@ class ExamPdfApp : Application() {
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             database.pdfs().projectsWithPending().forEach { ImportWorker.schedule(this@ExamPdfApp, it) }
             // Meaning search: pages that still have no data are prepared (M3). Does nothing without a model.
-            if (modelFiles.installed()) onModelInstalled()
+            if (modelFiles.installed() || answerModelFiles.installed()) onModelInstalled()
         }
     }
 

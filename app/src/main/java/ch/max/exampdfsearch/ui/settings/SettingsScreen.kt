@@ -71,6 +71,7 @@ fun SettingsScreen(
     onPauseDownload: () -> Unit,
     onDeleteModel: () -> Unit,
     answerModelState: ModelState,
+    pictures: PrepareProgress?,
     onDownloadAnswerModel: () -> Unit,
     onPauseAnswerDownload: () -> Unit,
     onDeleteAnswerModel: () -> Unit,
@@ -100,7 +101,10 @@ fun SettingsScreen(
                     if (card.engine == SearchEngine.MEANING_SEARCH) ModelPart(modelState, prepare, onDownloadModel, onPauseDownload, onDeleteModel)
                     if (card.engine == SearchEngine.ANSWER_SEARCH) {
                         if (!modelState.installed) Text("This engine also needs the model of engine 3. Load that one first.", style = AppText.note, color = c.soft)
-                        ModelPart(answerModelState, null, onDownloadAnswerModel, onPauseAnswerDownload, onDeleteAnswerModel, deleteNote = "Engines 1 to 3 keep working.")
+                        ModelPart(
+                            answerModelState, pictures, onDownloadAnswerModel, onPauseAnswerDownload, onDeleteAnswerModel, deleteNote = "Engines 1 to 3 keep working.",
+                            prepareLabel = "Reading page pictures", readyText = "All page pictures are read.",
+                        )
                     }
                 }
             }
@@ -151,7 +155,11 @@ fun SettingsScreen(
 
 /** The model of engine 3 inside its card (M1, M3): download with progress, pause, delete, and the preparing of the pages. */
 @Composable
-private fun ModelPart(model: ModelState, prepare: PrepareProgress?, onDownload: () -> Unit, onPause: () -> Unit, onDelete: () -> Unit, deleteNote: String = "Engines 1 and 2 keep working.") {
+private fun ModelPart(
+    model: ModelState, prepare: PrepareProgress?, onDownload: () -> Unit, onPause: () -> Unit, onDelete: () -> Unit,
+    deleteNote: String = "Engines 1 and 2 keep working.",
+    prepareLabel: String = "Preparing pages", readyText: String = "All pages are ready for this search.",
+) {
     val c = Theme.colors
     var confirm by remember { mutableStateOf(false) }
     fun mb(bytes: Long) = "${(bytes + 500_000) / 1_000_000} MB"
@@ -161,9 +169,9 @@ private fun ModelPart(model: ModelState, prepare: PrepareProgress?, onDownload: 
             model.installed -> {
                 Text("The model is on this tablet.", style = AppText.small, color = c.text)
                 if (prepare != null && !prepare.finished) {
-                    Text("Preparing pages: ${prepare.done} of ${prepare.total}", style = AppText.small, color = c.text)
+                    Text("$prepareLabel: ${prepare.done} of ${prepare.total}", style = AppText.small, color = c.text)
                     Bar(prepare.done.toFloat() / prepare.total.coerceAtLeast(1))
-                } else if (prepare != null) Text("All pages are ready for this search.", style = AppText.small, color = c.text)
+                } else if (prepare != null) Text(readyText, style = AppText.small, color = c.text)
                 if (!confirm) AppButton("Delete model", { confirm = true }, c.text, border = c.line, minHeight = 46.dp, horizontalPadding = 18.dp, style = AppText.body)
                 else {
                     Text("Delete the model and the data made with it? $deleteNote", style = AppText.small, color = c.text)

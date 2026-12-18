@@ -19,7 +19,7 @@ class ImportWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         // Then the text of the copied PDFs goes into the search index. This also resumes after a restart (I5).
         app.indexProcessor.processProject(projectId)
         // New pages are prepared for meaning search, if the model is there (M3).
-        if (app.modelFiles.installed()) ch.max.exampdfsearch.meaning.MeaningWorker.schedule(applicationContext, projectId)
+        if (app.modelFiles.installed() || app.answerModelFiles.installed()) ch.max.exampdfsearch.meaning.MeaningWorker.schedule(applicationContext, projectId)
         return Result.success()
     }
 

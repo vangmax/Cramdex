@@ -210,7 +210,8 @@ class MainViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             combine(engine, modelManager.state, answerModelManager.state) { e, m, a -> Triple(e, m.installed, a.installed) }.distinctUntilChanged().collect { (e, m, a) ->
                 if (e.needsModel && m) meaning.warmUp()
-                if (e == SearchEngine.ANSWER_SEARCH && m && a) answers.warmUp() else answers.release()
+                answers.wanted = e == SearchEngine.ANSWER_SEARCH && m && a
+                if (answers.wanted) answers.warmUp() else answers.release()
             }
         }
     }
@@ -224,6 +225,10 @@ class MainViewModel(
     /** How far the pages of the current project are prepared for meaning search (M3), or null. */
     val prepareProgress: StateFlow<ch.max.exampdfsearch.meaning.PrepareProgress?> =
         combine(currentProject, meaningProgress.progress) { p, m -> p?.let { m[it.id] } }.hold(null)
+
+    /** How far the page pictures of the current project are read (search fix step 3), or null. */
+    val pictureProgress: StateFlow<ch.max.exampdfsearch.meaning.PrepareProgress?> =
+        combine(currentProject, app.pictureProgress.progress) { p, m -> p?.let { m[it.id] } }.hold(null)
     fun setFilter(labelId: Long?) { filterLabelId.value = labelId }
 
     private val synonymRefresh = MutableStateFlow(0)
@@ -310,7 +315,7 @@ class MainViewModel(
         val store = indexes.get(project.id)
         return try {
             val found = meaning.search(project.id, input.text, allowedPdfs(input, env)).filter { it.pdfId in env.pdfs }
-            val ranked = Ranker.rankMixed(outcome.hits, found, { env.pdfs[it]?.labelPosition }) { m -> meaningSnippet(store.pageText(m.pdfId, m.page), m) }
+            val ranked = Ranker.rankMixed(outcome.hits, found, { env.pdfs[it]?.labelPosition }) { m -> meaningSnippet(store.pageText(m.pdfId, m.page), store.pictureText(m.pdfId, m.page), m) }
                 .filter { it.hit.pdfId in env.pdfs }.take(RankingConfig.MAX_RESULTS)
             android.util.Log.i("Search", "\"${input.text}\" (engine ${input.engine.number}): ${ranked.size} hits with meaning in ${(System.nanoTime() - started) / 1_000_000} ms")
             val (done, total) = store.vectorProgress()
@@ -331,7 +336,7 @@ class MainViewModel(
             if (sources.size >= AnswerSources.MAX_SOURCES) break
             if (TexPages.isTex(r.hit.page)) continue
             val ctx = env.pdfs[r.hit.pdfId] ?: continue
-            val text = AnswerSources.bestPassage(input.text, store.pageText(r.hit.pdfId, r.hit.page) ?: continue, passageOf[r.hit.pdfId to r.hit.page]) ?: continue
+            val text = AnswerSources.bestPassage(input.text, store.pageText(r.hit.pdfId, r.hit.page) ?: continue, passageOf[r.hit.pdfId to r.hit.page], store.pictureText(r.hit.pdfId, r.hit.page)) ?: continue
             val n = sources.size + 1
             sources += AnswerSource(n, r.hit.pdfId, r.hit.page, text.replace(lineBreaks, " "))
             refs[n] = AnswerRefUi(n, r.hit.pdfId, r.hit.page, ctx.name, ctx.label)
@@ -364,8 +369,8 @@ class MainViewModel(
         jump.value = JumpRequest(ref.pdfId, ref.page, ++jumpCounter)
     }
 
-    private fun meaningSnippet(pageText: String?, m: MeaningHit): String =
-        pageText?.let { Passages.split(it).getOrNull(m.passage) }?.replace(lineBreaks, " ")?.take(220)?.let { if (it.length == 220) "$it…" else it }.orEmpty()
+    private fun meaningSnippet(pageText: String?, picture: String, m: MeaningHit): String =
+        pageText?.let { Passages.ofPage(it, picture).getOrNull(m.passage) }?.replace(lineBreaks, " ")?.take(220)?.let { if (it.length == 220) "$it…" else it }.orEmpty()
 
     private fun toUi(input: SearchInput, project: ProjectUi, env: SearchEnv, outcome: SearchOutcome, ranked: List<RankedHit>, notice: String?, answer: AnswerRequest? = null): SearchUiState {
         val store = indexes.get(project.id)
@@ -377,7 +382,7 @@ class MainViewModel(
                 SearchResultUi(
                     pdfId = r.hit.pdfId, name = ctx.name, label = ctx.label, page = r.hit.page, snippet = Words.pieces(r.hit.snippet).map { it.copy(text = it.text.replace(lineBreaks, " ")) },
                     bySynonym = r.hit.bySynonym, fromScan = info?.source == PageSource.OCR, hardToRead = info?.hardToRead == true,
-                    fromTex = TexPages.isTex(r.hit.page), byMeaning = r.hit.byMeaning,
+                    fromTex = TexPages.isTex(r.hit.page), byMeaning = r.hit.byMeaning, byPicture = r.hit.byPicture,
                 )
             },
             corrections = outcome.corrections, match = outcome.match, projectId = project.id, notice = notice, answer = answer,
@@ -469,7 +474,7 @@ class MainViewModel(
     fun attachTex(pdfId: Long, text: String) {
         viewModelScope.launch {
             val n = texRepo.attach(pdfId, text)
-            if (n > 0 && app.modelFiles.installed()) currentProject.value?.let { ch.max.exampdfsearch.meaning.MeaningWorker.schedule(app, it.id) }
+            if (n > 0 && (app.modelFiles.installed() || app.answerModelFiles.installed())) currentProject.value?.let { ch.max.exampdfsearch.meaning.MeaningWorker.schedule(app, it.id) }
             importMessage.value = if (n == 0) "That .tex file has no text to search." else "The .tex file is attached. Its text can be found now."
         }
     }

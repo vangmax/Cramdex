@@ -34,7 +34,7 @@ class MeaningIndexer(private val stores: IndexStores, private val service: Meani
             currentCoroutineContext().ensureActive()
             val pages = store.pagesWithoutVectors(batchPages)
             if (pages.isEmpty()) break
-            val passagesOf = pages.map { Passages.split(it.text) }
+            val passagesOf = pages.map { Passages.ofPage(it.text, it.picture) }
             val flat = passagesOf.flatten()
             val vectors = if (flat.isEmpty()) emptyList() else embedAll(flat)
             var next = 0
@@ -42,7 +42,7 @@ class MeaningIndexer(private val stores: IndexStores, private val service: Meani
             pages.forEachIndexed { i, page ->
                 val own = vectors.subList(next, next + passagesOf[i].size).filterNotNull()
                 next += passagesOf[i].size
-                if (store.addVectors(page.pdfId, page.page, own, expectedText = page.text)) storedInBatch++
+                if (store.addVectors(page.pdfId, page.page, own, expectedText = page.text, expectedPicture = page.picture)) storedInBatch++
             }
             prepared += storedInBatch
             report(projectId)

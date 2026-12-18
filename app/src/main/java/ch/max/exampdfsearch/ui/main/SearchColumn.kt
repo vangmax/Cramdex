@@ -218,6 +218,7 @@ private fun ResultRow(r: SearchResultUi, selected: Boolean, onClick: () -> Unit)
             if (r.fromTex) append(", found in the .tex file")
             if (r.bySynonym) append(", found by synonym")
             if (r.byMeaning) append(", found by meaning")
+            if (r.byPicture) append(", found in the picture")
             if (r.hardToRead) append(", scan is hard to read") else if (r.fromScan) append(", read from a scan")
         }
         Text(note, style = AppText.note, color = c.soft)

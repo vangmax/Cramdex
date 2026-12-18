@@ -60,16 +60,22 @@ class SearchService(private val stores: IndexStores) {
      * "quantum key distribution" must not find every page with "key".
      */
     private fun run(store: IndexStore, match: Match, pdfIds: Set<Long>?, question: Boolean): Pair<List<RawHit>, String> {
-        val need = if (question) MostWords.needed(match.groups.size) else null
-        if (need == null) {
-            val all = store.search(match.all, pdfIds)
-            if (all.isNotEmpty() || match.groups.size == 1 || question) return all to match.all
-            return store.search(match.any, pdfIds) to match.any
+        if (!question) {
+            // Engines 1 and 2 search exactly the words of the page, not what was read from its picture.
+            val all = textOnly(match.all)
+            val hits = store.search(all, pdfIds)
+            if (hits.isNotEmpty() || match.groups.size == 1) return hits to all
+            return store.search(textOnly(match.any), pdfIds) to textOnly(match.any)
         }
+        val need = MostWords.needed(match.groups.size)
+        if (need == null) return store.search(match.all, pdfIds) to match.all
         val counts = HashMap<Pair<Long, Int>, Int>()
         for (g in match.groups) for (p in store.pagesWith(g, pdfIds)) counts.merge(p, 1, Int::plus)
         return MostWords.keep(store.search(match.any, pdfIds), counts, match.groups.size, need) to match.any
     }
+
+    /** Limits an FTS5 expression to the text column of the index. */
+    private fun textOnly(match: String) = "text : ($match)"
 }
 
 /** The synonym list of each project, kept as a text file `synonyms.txt` in the project folder (Y1, Y2). */
