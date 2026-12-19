@@ -52,6 +52,11 @@ class SearchEvalCheck {
 
         val service = MeaningService(files, p.stores, File(ctx.cacheDir, "litert-check2"))
         service.warmUp()
+        // Engine "3c": engine 3 with the page check of search fix step 4 (needs the answer model).
+        val answerFiles = ModelFiles(ctx.filesDir, ch.max.exampdfsearch.answer.AnswerModel.FILE_NAME, ch.max.exampdfsearch.answer.AnswerModel.SIZE_BYTES)
+        val answers = ch.max.exampdfsearch.answer.AnswerService(answerFiles, File(ctx.cacheDir, "litert-answer-check"), { Long.MAX_VALUE }, {})
+        val bonus = args.getString("bonus")?.toDouble() ?: ch.max.exampdfsearch.search.RankingConfig.CHECK_BONUS
+        val checked = ch.max.exampdfsearch.answer.CheckedSearch(ch.max.exampdfsearch.answer.PageChecker(answers), bonus)
         val outDir = File(ctx.getExternalFilesDir(null), "check").also { it.mkdirs() }
 
         for (engine in engines) {
@@ -60,7 +65,7 @@ class SearchEvalCheck {
             var noneShown = 0; var noneMeaning = 0; var noneCount = 0; var msSum = 0L
             for (q in questions) {
                 val t0 = System.nanoTime()
-                val e3 = if (engine == "3") p.engine3(service, q.query) else null
+                val e3 = when (engine) { "3" -> p.engine3(service, q.query); "3c" -> p.engine3Checked(service, checked, q.query); else -> null }
                 val ranked: List<RankedHit> = e3?.ranked ?: p.engine2(q.query)
                 val ms = (System.nanoTime() - t0) / 1_000_000
                 msSum += ms
@@ -104,5 +109,6 @@ class SearchEvalCheck {
             File(outDir, "search_eval_e$engine.json").writeText(JSONObject().put("summary", summary).put("rows", rows).toString(1))
         }
         service.release()
+        answers.release()
     }
 }

@@ -16,6 +16,8 @@ data class RawHit(
     val byMeaning: Boolean = false,
     /** True if the words were found only in what was read from the page picture (engines 3 and 4, search fix step 3). */
     val byPicture: Boolean = false,
+    /** Engines 3 and 4: the page has every word of the search (not only most of them, see MostWords). */
+    val allWords: Boolean = false,
 )
 
 data class RankedHit(val hit: RawHit, val relevance: Double, val bonus: Double) {
@@ -52,6 +54,8 @@ object Ranker {
         keyword: List<RawHit>,
         meaning: List<MeaningHit>,
         labelPosition: (pdfId: Long) -> Int?,
+        /** A page without the words needs at least this z. Lower for the candidates of the check (search fix step 4). */
+        minZOnly: Double = RankingConfig.MEANING_Z_ONLY,
         meaningSnippet: (MeaningHit) -> String,
     ): List<RankedHit> {
         val bestKeyword = keyword.maxOfOrNull { it.score } ?: 0.0
@@ -67,7 +71,7 @@ object Ranker {
         }
         for (m in meaningByPage.values) {
             if ((m.pdfId to m.page) in keywordByPage) continue
-            if (m.z < RankingConfig.MEANING_Z_ONLY) continue
+            if (m.z < minZOnly) continue
             val relevance = RankingConfig.MEANING_WEIGHT * meaningScore(m)
             ranked += RankedHit(RawHit(m.pdfId, m.page, meaningSnippet(m), 0.0, byMeaning = true), relevance, RankingConfig.labelBonus(labelPosition(m.pdfId)))
         }

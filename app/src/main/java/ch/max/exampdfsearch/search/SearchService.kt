@@ -68,7 +68,7 @@ class SearchService(private val stores: IndexStores) {
             return store.search(textOnly(match.any), pdfIds) to textOnly(match.any)
         }
         val need = MostWords.needed(match.groups.size)
-        if (need == null) return store.search(match.all, pdfIds) to match.all
+        if (need == null) return store.search(match.all, pdfIds).map { it.copy(allWords = true) } to match.all
         val counts = HashMap<Pair<Long, Int>, Int>()
         for (g in match.groups) for (p in store.pagesWith(g, pdfIds)) counts.merge(p, 1, Int::plus)
         return MostWords.keep(store.search(match.any, pdfIds), counts, match.groups.size, need) to match.any
@@ -101,6 +101,6 @@ object MostWords {
     fun keep(hits: List<RawHit>, counts: Map<Pair<Long, Int>, Int>, words: Int, need: Int): List<RawHit> =
         hits.mapNotNull { h ->
             val have = counts[h.pdfId to h.page] ?: 0
-            if (have < need) null else h.copy(score = h.score * have / words)
+            if (have < need) null else h.copy(score = h.score * have / words, allWords = have == words)
         }.sortedByDescending { it.score }
 }

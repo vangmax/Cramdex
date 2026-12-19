@@ -75,6 +75,7 @@ What the baseline shows:
 | 1: rotation fix, cap 200 | 0.487 | 0.707 | 0.846 | 0.711 | 143.8 (16.2) | all 136 OFDM pages shown; the cap was hiding junk of the keyword OR fallback, which step 2 removes |
 | 2: question words, z gate | 0.527 | 0.717 | 0.758 | 0.810 | 1.8 (0.0) | small words out, no prefix, no OR fallback (3+ words: most of the words), meaning-only pages need z >= 3.5 |
 | 3: page pictures read | 0.513 | 0.753 | 0.816 | 0.831 | 2.0 (0.0) | 467 of 936 pages read by Gemma (picture text column + extra passage); "OFDM time and frequency" finds the owner's slide at rank 2 (was 133) |
+| 4: page check (Gemma, bonus 0.4) | 0.567 | 0.764 | 0.827 | 0.835 | 1.6 (0.0) | 20 best pages checked in 2 groups of 10, about 2.5 s more per search (4 s in the app); engine "3c" of SearchEvalCheck |
 
 Step 2 lost some right pages from longer lists (alias, rls, gold, diversity, tcm: R@60 lower): their pages have neither
 all words nor z >= 3.5. The checker of step 4 should look at a wider set of candidates and win them back.
@@ -83,6 +84,12 @@ The z numbers per question are logged as `Z <kind> <id>: ...` lines by SearchEva
 Step 3 on the tablet (2026-12-18): reading the 467 pictures took about 4.8 s per page, all 936 pages with pictures and
 meaning data were done in about 45 minutes (18:25 to 19:11), so about 40-50 minutes per 1000 pages, a bit above the
 30 minute goal. Engines 1 and 2 do not search the picture text.
+
+Step 4 (2026-12-19): the checker sees the best text passage and the picture text of each page. Measured variants:
+chosen pages always first (P@5 0.560, MRR 0.818), bonus 0.2 (0.547 / 0.834), bonus 0.4 (0.567 / 0.835). The checker
+(Gemma 4 E2B, list of 10) still misses some right pages: the owner's OFDM slide (2025_07 p2) is not chosen for
+"OFDM time and frequency" and falls from rank 2 to 14. Pages with most of the words are dropped only when the checker
+chooses no page at all. Run with `-e engines 3c` (and `-e bonus 0.2` to try another bonus).
 
 Step 1 also fixed the yellow marks on turned slide pages (`pdf/PageRotation.kt`, check `TextBoxCheck#rotatedSlideWordStaysOnOneLine`
 passes on the tablet). The suspected second highlight problem (main p8, solutions11 p1) is not real: the page text and the index

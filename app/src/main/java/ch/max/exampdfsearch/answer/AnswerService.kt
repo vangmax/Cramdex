@@ -35,6 +35,10 @@ interface AnswerWriter : AutoCloseable {
      */
     suspend fun describe(png: ByteArray, prompt: String, maxTokens: Int): String =
         throw AnswerUnavailable("This model cannot read pictures.")
+
+    /** The whole reply to a short text [prompt], without sampling (search fix step 4: the page check). Waits for its turn. */
+    suspend fun complete(prompt: String, maxTokens: Int): String =
+        throw AnswerUnavailable("This model cannot check pages.")
 }
 
 /**
@@ -79,6 +83,17 @@ class LiteRtAnswerWriter(private val modelFile: File, private val cacheDir: File
         android.util.Log.i("Answer", "model loaded on the ${if (useGpu) "GPU" else "CPU"} (pictures: $vision) in ${(System.nanoTime() - t) / 1_000_000} ms")
         engine = e
         e
+    }
+
+    override suspend fun complete(prompt: String, maxTokens: Int): String = turn.withLock {
+        val conversation = synchronized(this) {
+            engine().createConversation(ConversationConfig(samplerConfig = SamplerConfig(1, 1.0, 0.0, 0), maxOutputToken = maxTokens))
+        }
+        try {
+            conversation.sendMessage(Message.user(prompt)).toString()
+        } finally {
+            runCatching { conversation.close() }
+        }
     }
 
     override suspend fun describe(png: ByteArray, prompt: String, maxTokens: Int): String = turn.withLock {
@@ -186,6 +201,11 @@ class AnswerService(
 
     /** Reads a page picture (search fix step 3). Throws [AnswerUnavailable] if the model cannot be used. */
     suspend fun describe(png: ByteArray, prompt: String, maxTokens: Int): String = writer().describe(png, prompt, maxTokens)
+
+    /** A short text reply (the page check of search fix step 4). Throws [AnswerUnavailable] if the model cannot be used. */
+    suspend fun complete(prompt: String, maxTokens: Int): String = writer().complete(prompt, maxTokens)
+
+    val modelInstalled: Boolean get() = files.installed()
 
     /** Frees the model if the screen does not want it (after background work). */
     fun releaseIfUnwanted() { if (!wanted) release() }

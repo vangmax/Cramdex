@@ -210,7 +210,8 @@ class MainViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             combine(engine, modelManager.state, answerModelManager.state) { e, m, a -> Triple(e, m.installed, a.installed) }.distinctUntilChanged().collect { (e, m, a) ->
                 if (e.needsModel && m) meaning.warmUp()
-                answers.wanted = e == SearchEngine.ANSWER_SEARCH && m && a
+                // Search fix step 4: engines 3 and 4 both use the answer model to check the pages.
+                answers.wanted = e.needsModel && m && a
                 if (answers.wanted) answers.warmUp() else answers.release()
             }
         }
@@ -294,7 +295,12 @@ class MainViewModel(
             if (!input.engine.startsOnButton) { emit(toUi(input, project, env, keyword.first, keyword.second, null)); return@transformLatest }
             // Engines 3 and 4: the pages with the words come at once, the pages by meaning a moment later.
             emit(toUi(input, project, env, keyword.first, keyword.second, "Looking for pages with the same meaning…"))
-            emit(withContext(Dispatchers.Default) { withMeaning(input, project, env, keyword.first) })
+            val withMeaning = withContext(Dispatchers.Default) { withMeaning(input, project, env, keyword.first) }
+            // Search fix step 4: the answer model checks the best pages. Until then the list by words and meaning is shown.
+            val found = withMeaning.found
+            if (found == null || !answers.modelInstalled) { emit(withMeaning.state); return@transformLatest }
+            emit(withMeaning.state.copy(notice = "Checking which pages fit your question…", answer = null))
+            emit(withContext(Dispatchers.Default) { withCheck(input, project, env, keyword.first, found, withMeaning.state) })
         }
         .hold(SearchUiState())
 
@@ -310,7 +316,10 @@ class MainViewModel(
     }
 
     /** Engines 3 and 4: mixes the keyword hits with the pages found by meaning. If meaning search cannot run, the keyword hits stay and a line says why (R6). */
-    private fun withMeaning(input: SearchInput, project: ProjectUi, env: SearchEnv, outcome: SearchOutcome): SearchUiState {
+    /** The result of engines 3 and 4 before the check, and the pages found by meaning (null if meaning search did not run). */
+    private class MeaningStep(val state: SearchUiState, val found: List<MeaningHit>?)
+
+    private fun withMeaning(input: SearchInput, project: ProjectUi, env: SearchEnv, outcome: SearchOutcome): MeaningStep {
         val started = System.nanoTime()
         val store = indexes.get(project.id)
         return try {
@@ -318,12 +327,37 @@ class MainViewModel(
             val ranked = Ranker.rankMixed(outcome.hits, found, { env.pdfs[it]?.labelPosition }) { m -> meaningSnippet(store.pageText(m.pdfId, m.page), store.pictureText(m.pdfId, m.page), m) }
                 .filter { it.hit.pdfId in env.pdfs }.take(RankingConfig.MAX_RESULTS)
             android.util.Log.i("Search", "\"${input.text}\" (engine ${input.engine.number}): ${ranked.size} hits with meaning in ${(System.nanoTime() - started) / 1_000_000} ms")
-            val (done, total) = store.vectorProgress()
             val request = if (input.engine == SearchEngine.ANSWER_SEARCH) answerRequest(input, env, store, ranked, found) else null
-            toUi(input, project, env, outcome, ranked, if (done < total) "Meaning search is still preparing the pages ($done of $total). Some pages may be missing." else null, request)
+            MeaningStep(toUi(input, project, env, outcome, ranked, preparingNotice(store), request), found)
         } catch (e: Throwable) {
             val ranked = Ranker.rank(outcome.hits) { env.pdfs[it]?.labelPosition }.filter { it.hit.pdfId in env.pdfs }.take(RankingConfig.MAX_RESULTS)
-            toUi(input, project, env, outcome, ranked, (e as? ch.max.exampdfsearch.meaning.MeaningUnavailable)?.message ?: "Meaning search did not work. The pages with your words are shown.")
+            MeaningStep(toUi(input, project, env, outcome, ranked, (e as? ch.max.exampdfsearch.meaning.MeaningUnavailable)?.message ?: "Meaning search did not work. The pages with your words are shown."), null)
+        }
+    }
+
+    private fun preparingNotice(store: ch.max.exampdfsearch.search.IndexStore): String? {
+        val (done, total) = store.vectorProgress()
+        return if (done < total) "Meaning search is still preparing the pages ($done of $total). Some pages may be missing." else null
+    }
+
+    private val checkedSearch = ch.max.exampdfsearch.answer.CheckedSearch(ch.max.exampdfsearch.answer.PageChecker(answers))
+
+    /** Search fix step 4: the best pages are checked by the answer model. If that cannot run, the list before stays (R6). */
+    private suspend fun withCheck(input: SearchInput, project: ProjectUi, env: SearchEnv, outcome: SearchOutcome, found: List<MeaningHit>, before: SearchUiState): SearchUiState {
+        val store = indexes.get(project.id)
+        return try {
+            val result = checkedSearch.run(input.text, outcome.hits, found, store, { env.pdfs[it]?.labelPosition }) { m ->
+                meaningSnippet(store.pageText(m.pdfId, m.page), store.pictureText(m.pdfId, m.page), m)
+            }
+            val ranked = result.ranked.filter { it.hit.pdfId in env.pdfs }.take(RankingConfig.MAX_RESULTS)
+            android.util.Log.i("Search", "\"${input.text}\" (engine ${input.engine.number}): checked ${result.checked}, chose ${result.chosen}, ${ranked.size} hits in ${result.ms} ms")
+            val request = if (input.engine == SearchEngine.ANSWER_SEARCH) answerRequest(input, env, store, ranked, found) else null
+            toUi(input, project, env, outcome, ranked, preparingNotice(store), request)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            android.util.Log.w("Search", "page check failed: ${e.message}")
+            before.copy(notice = "The pages could not be checked. They are shown as found.")
         }
     }
 

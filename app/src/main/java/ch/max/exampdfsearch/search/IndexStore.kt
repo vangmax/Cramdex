@@ -51,6 +51,12 @@ class IndexStore(private val file: File) {
 
     @Volatile private var vocabularyCache: Pair<Int, Vocabulary>? = null
 
+    /**
+     * Counts new picture texts (search fix step 3). They change the word list but do not count as a change of [version]:
+     * pictures come in every few seconds during the background reading, and a RAG search must not start again each time.
+     */
+    @Volatile private var pictureVersion = 0
+
     private val vectorVersion = MutableStateFlow(0)
     @Volatile private var matrixCache: Pair<Int, VectorMatrix>? = null
 
@@ -257,7 +263,7 @@ class IndexStore(private val file: File) {
 
     /** All words found in the PDFs. Kept in memory until the index changes. */
     fun vocabulary(): Vocabulary {
-        val v = versionFlow.value
+        val v = versionFlow.value * 100_003 + pictureVersion
         vocabularyCache?.let { if (it.first == v) return it.second }
         return Vocabulary(read { query("SELECT word FROM vocab") { it.getText(0) } }).also { vocabularyCache = v to it }
     }
@@ -351,7 +357,7 @@ class IndexStore(private val file: File) {
             exec("INSERT OR REPLACE INTO picture_done VALUES (?, ?)", pdfId, page)
             true
         }
-        if (stored && picture.isNotEmpty()) { vectorVersion.value++; versionFlow.value++ }
+        if (stored && picture.isNotEmpty()) { vectorVersion.value++; pictureVersion++ }
         return stored
     }
 

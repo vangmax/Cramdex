@@ -34,6 +34,27 @@ object RankingConfig {
      */
     const val MOST_WORDS_SHARE = 0.6
 
+    /** Search fix step 4: the best pages of a RAG search that the answer model checks. */
+    const val CHECK_COUNT = 20
+
+    /** Pages checked in one prompt. Measured: 10 short passages take about 1.5 s. */
+    const val CHECK_GROUP = 10
+
+    /** Words of a page shown to the checker. */
+    const val CHECK_WORDS = 120
+
+    /**
+     * For the check, a page without the words may come in with a lower z than [MEANING_Z_ONLY]: the checker removes it
+     * again if it does not help, and right pages that stand out less get a chance.
+     */
+    const val CHECK_Z_ONLY = 3.0
+
+    /**
+     * A page the checker chose gets this much on top of its relevance (0 = chosen pages always first). Measured on the
+     * test list 2026-12-19: 0 gave P@5 0.560 and MRR 0.818, 0.2 gave 0.547 / 0.834, 0.4 gave 0.567 / 0.835.
+     */
+    const val CHECK_BONUS = 0.4
+
     /** Pause after the last key before engines 1 and 2 search (S1). */
     const val TYPING_PAUSE_MS = 200L
 
