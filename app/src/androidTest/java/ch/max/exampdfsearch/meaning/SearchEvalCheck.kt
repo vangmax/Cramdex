@@ -3,6 +3,7 @@ package ch.max.exampdfsearch.meaning
 import android.util.Log
 import androidx.test.platform.app.InstrumentationRegistry
 import ch.max.exampdfsearch.search.RankedHit
+import ch.max.exampdfsearch.search.SearchEngine
 import org.json.JSONObject
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -66,7 +67,8 @@ class SearchEvalCheck {
             for (q in questions) {
                 val t0 = System.nanoTime()
                 val e3 = when (engine) { "3" -> p.engine3(service, q.query); "3c" -> p.engine3Checked(service, checked, q.query); else -> null }
-                val ranked: List<RankedHit> = e3?.ranked ?: p.engine2(q.query)
+                // "1": normal search, "2": RAG search without a model (passages), "3"/"3c": with meaning (and check).
+                val ranked: List<RankedHit> = e3?.ranked ?: p.keywordOnly(q.query, if (engine == "2") SearchEngine.RAG_PLAIN else SearchEngine.NORMAL_SEARCH)
                 val ms = (System.nanoTime() - t0) / 1_000_000
                 msSum += ms
                 val keys = ranked.map { it.hit.pdfId to it.hit.page }

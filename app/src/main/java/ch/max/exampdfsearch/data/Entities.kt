@@ -12,8 +12,8 @@ data class ProjectEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
     val createdAt: Long,
-    /** Search engine number of this project (REQUIREMENTS section 5). 2 = synonym search. */
-    @ColumnInfo(defaultValue = "2") val engine: Int = 2,
+    /** Search engine number of this project (REQUIREMENTS section 5). 1 = normal search with synonyms. */
+    @ColumnInfo(defaultValue = "1") val engine: Int = 1,
 )
 
 /** A label of one project. [position] 0 is the first place in the ranking (REQUIREMENTS §5, Ranking). Colours are ARGB. */

@@ -32,7 +32,7 @@ class RealSearchCheck {
         }
         for (q in questions) {
             val t0 = System.nanoTime()
-            val outcome = SearchService(stores).search(1, q, SearchEngine.SYNONYM_SEARCH, SynonymList.EMPTY, null)
+            val outcome = SearchService(stores).search(1, q, SearchEngine.NORMAL_SEARCH, SynonymList.EMPTY, null)
             val words = Ranker.rank(outcome.hits) { null }.take(5)
             val found = service.search(1, q, null)
             val mixed = Ranker.rankMixed(outcome.hits, found, { null }) { m -> (store.pageText(m.pdfId, m.page) ?: "").take(90) }.take(5)

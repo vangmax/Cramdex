@@ -37,15 +37,14 @@ class PictureIndexTest {
         store.addPage(1, 1, "OFDM uses many subcarriers.")
         assertTrue(store.setPicture(1, 0, "FDMA, TDMA, CDMA, OFDMA over time and frequency", "Review of channel access methods"))
 
-        val rag = search("OFDMA", SearchEngine.MEANING_SEARCH).hits.single()
+        val rag = search("OFDMA", SearchEngine.RAG_PLAIN).hits.single()
         assertEquals(0, rag.page)
         assertTrue(rag.byPicture)
         assertTrue(rag.snippet.contains(Words.START)) // the snippet shows the picture words
 
-        assertTrue(search("OFDMA", SearchEngine.SYNONYM_SEARCH).hits.isEmpty())  // engines 1 and 2: page text only
-        assertTrue(search("OFDMA", SearchEngine.OCR_SEARCH).hits.isEmpty())
+        assertTrue(search("OFDMA", SearchEngine.NORMAL_SEARCH).hits.isEmpty())  // engine 1: page text only
 
-        val text = search("OFDM", SearchEngine.MEANING_SEARCH).hits.single()   // found in the text: not marked
+        val text = search("OFDM", SearchEngine.RAG_PLAIN).hits.single()   // found in the text: not marked
         assertEquals(1, text.page)
         assertFalse(text.byPicture)
     }
@@ -95,5 +94,22 @@ class PictureIndexTest {
         assertEquals(1, old.search("\"aliasing\"").size)
         assertTrue(old.setPicture(1, 0, "spectrum folding", "aliasing and sampling"))
         assertTrue(old.search("\"folding\"").single().byPicture)
+        // The passages for engines 2 to 4 were made from the stored text when the old index was opened.
+        assertEquals(0, old.searchPassages("\"sampling\"").single().page)
+        assertTrue(old.searchPassages("\"folding\"").single().picture)
+    }
+
+    @Test fun ragWithoutModelPutsPagesWithTheWordsTogetherFirst() {
+        val filler = (1..80).joinToString(" ") { "filler$it" }
+        store.addPage(1, 0, "OFDM is explained here. $filler. Later the time axis. $filler. And then the frequency axis.")
+        store.addPage(1, 1, "Review of channel access methods")
+        store.addPage(1, 2, "Nothing about it.")
+        assertTrue(store.setPicture(1, 1, "OFDM in time and frequency: subcarriers over time", "Review of channel access methods"))
+        val hits = search("OFDM frequency time", SearchEngine.RAG_PLAIN).hits
+        assertEquals(listOf(1, 0), hits.map { it.page })
+        assertTrue(hits[0].byPicture)
+        // Removing a page removes its passages.
+        store.removePdf(1)
+        assertTrue(store.searchPassages("\"OFDM\"").isEmpty())
     }
 }

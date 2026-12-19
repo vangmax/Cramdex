@@ -34,6 +34,15 @@ object RankingConfig {
      */
     const val MOST_WORDS_SHARE = 0.6
 
+    /** Engines 2 to 4: passages read from the index before they are grouped by page. "OFDM" has about 400. */
+    const val PASSAGE_CANDIDATES = 1500
+
+    /**
+     * Engines 2 to 4: a passage with only some of the search words counts (share of the words) to this power. 2 means a
+     * passage with 2 of 3 words counts 0.44 of one with all 3, so pages where the words stand together come first.
+     */
+    const val PASSAGE_COVER_POWER = 2.0
+
     /** Search fix step 4: the best pages of a RAG search that the answer model checks. */
     const val CHECK_COUNT = 20
 
@@ -55,7 +64,7 @@ object RankingConfig {
      */
     const val CHECK_BONUS = 0.4
 
-    /** Pause after the last key before engines 1 and 2 search (S1). */
+    /** Pause after the last key before engine 1 searches (S1). */
     const val TYPING_PAUSE_MS = 200L
 
     /**

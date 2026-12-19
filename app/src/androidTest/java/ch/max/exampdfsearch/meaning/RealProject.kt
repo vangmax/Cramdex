@@ -45,7 +45,7 @@ class RealProject(ctx: Context, val projectId: Long = 1) {
     /** Engine 3 exactly as the app runs it (no label filter, empty synonym list as on the tablet). */
     fun engine3(service: MeaningService, q: String): Engine3 {
         val t0 = System.nanoTime()
-        val outcome = SearchService(stores).search(projectId, q, SearchEngine.MEANING_SEARCH, SynonymList.EMPTY, null)
+        val outcome = SearchService(stores).search(projectId, q, SearchEngine.RAG_CHECKED, SynonymList.EMPTY, null)
         val found = service.search(projectId, q, null)
         val all = Ranker.rankMixed(outcome.hits, found, { labelPos[it] }) { "" }
         return Engine3(outcome, found, all.take(RankingConfig.MAX_RESULTS), all, (System.nanoTime() - t0) / 1_000_000)
@@ -54,15 +54,17 @@ class RealProject(ctx: Context, val projectId: Long = 1) {
     /** Engine 3 with the page check of search fix step 4, as MainViewModel.withCheck runs it. */
     fun engine3Checked(service: MeaningService, checked: ch.max.exampdfsearch.answer.CheckedSearch, q: String): Engine3 {
         val t0 = System.nanoTime()
-        val outcome = SearchService(stores).search(projectId, q, SearchEngine.MEANING_SEARCH, SynonymList.EMPTY, null)
+        val outcome = SearchService(stores).search(projectId, q, SearchEngine.RAG_CHECKED, SynonymList.EMPTY, null)
         val found = service.search(projectId, q, null)
         val all = kotlinx.coroutines.runBlocking { checked.run(q, outcome.hits, found, store, { labelPos[it] }) { "" } }.ranked
         return Engine3(outcome, found, all.take(RankingConfig.MAX_RESULTS), all, (System.nanoTime() - t0) / 1_000_000)
     }
 
-    /** Engine 2 (keyword only) as the app runs it. */
-    fun engine2(q: String): List<RankedHit> {
-        val outcome = SearchService(stores).search(projectId, q, SearchEngine.SYNONYM_SEARCH, SynonymList.EMPTY, null)
+    /** Engine 1 (normal search) or 2 (RAG search, no model) as the app runs it. */
+    fun keywordOnly(q: String, engine: SearchEngine = SearchEngine.NORMAL_SEARCH): List<RankedHit> {
+        val outcome = SearchService(stores).search(projectId, q, engine, SynonymList.EMPTY, null)
         return Ranker.rank(outcome.hits) { labelPos[it] }.take(RankingConfig.MAX_RESULTS)
     }
+
+    fun engine2(q: String): List<RankedHit> = keywordOnly(q)
 }

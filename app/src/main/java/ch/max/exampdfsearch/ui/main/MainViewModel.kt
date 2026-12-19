@@ -94,7 +94,7 @@ class MainViewModel(
 
     /** null while the database is still loading, so the screen does not flash an empty state. */
     val projects: StateFlow<List<ProjectUi>?> =
-        repo.observeProjects().map { list -> list.map { ProjectUi(it.id, it.name, SearchEngine.entries.find { e -> e.number == it.engine } ?: SearchEngine.SYNONYM_SEARCH) } }.hold(null)
+        repo.observeProjects().map { list -> list.map { ProjectUi(it.id, it.name, SearchEngine.of(it.engine)) } }.hold(null)
 
     /** The last opened project (P3); falls back to the first project if it was deleted. */
     val currentProject: StateFlow<ProjectUi?> =
@@ -179,7 +179,7 @@ class MainViewModel(
 
     val query = MutableStateFlow("")
     /** The engine of the current project (P2). The choice is saved with the project. */
-    val engine: StateFlow<SearchEngine> = currentProject.map { it?.engine ?: SearchEngine.SYNONYM_SEARCH }.distinctUntilChanged().hold(SearchEngine.SYNONYM_SEARCH)
+    val engine: StateFlow<SearchEngine> = currentProject.map { it?.engine ?: SearchEngine.NORMAL_SEARCH }.distinctUntilChanged().hold(SearchEngine.NORMAL_SEARCH)
     private val filterLabelId = MutableStateFlow<Long?>(null)
 
     /** The label filter (S4); null = "All". A deleted label counts as "All". */
@@ -194,24 +194,24 @@ class MainViewModel(
     private class Submitted(val text: String, val nonce: Int)
     private val submitted = MutableStateFlow(Submitted("", 0))
 
-    /** The Search button and the search key of the keyboard (S1). Only engines 3 and 4 wait for it. */
+    /** The Search button and the search key of the keyboard (S1). Engines 2 to 4 wait for it. */
     fun submitSearch() { submitted.value = Submitted(query.value.trim(), submitted.value.nonce + 1) }
 
-    /** Engines that the owner can pick now: 3 needs its model (M2). */
+    /** Engines that the owner can pick now: 3 and 4 need both models (M2). */
     val availableEngines: StateFlow<List<SearchEngine>> = combine(modelManager.state, answerModelManager.state) { m, a -> SearchEngine.entries.filter { it.isAvailable(m.installed, a.installed) } }
-        .distinctUntilChanged().hold(SearchEngine.entries.filter { !it.needsModel })
+        .distinctUntilChanged().hold(SearchEngine.entries.filter { !it.usesModels })
 
     val modelState: StateFlow<ModelState> = modelManager.state
     val answerModelState: StateFlow<ModelState> = answerModelManager.state
 
     init {
-        // Engine 3 loads its model while the owner types, so the first search is quick.
-        // Engine 4 also loads the answer model (it takes about 12 s) and frees it again when another engine is chosen.
+        // Engines 3 and 4 load their models while the owner types, so the first search is quick (the answer model takes
+        // about 12 s), and free the answer model again when another engine is chosen. Engines 1 and 2 load nothing (S6).
         viewModelScope.launch(Dispatchers.IO) {
             combine(engine, modelManager.state, answerModelManager.state) { e, m, a -> Triple(e, m.installed, a.installed) }.distinctUntilChanged().collect { (e, m, a) ->
-                if (e.needsModel && m) meaning.warmUp()
+                if (e.usesModels && m) meaning.warmUp()
                 // Search fix step 4: engines 3 and 4 both use the answer model to check the pages.
-                answers.wanted = e.needsModel && m && a
+                answers.wanted = e.usesModels && m && a
                 if (answers.wanted) answers.warmUp() else answers.release()
             }
         }
@@ -279,7 +279,7 @@ class MainViewModel(
 
     private val typedQuery: Flow<String> = query.debounce { if (it.isBlank()) 0L else RankingConfig.TYPING_PAUSE_MS }.distinctUntilChanged()
 
-    /** The text to search for: what is typed (engines 1 and 2), or what was sent with the Search button (engines 3 and 4). */
+    /** The text to search for: what is typed (engine 1), or what was sent with the Search button (engines 2 to 4). */
     private val searchText: Flow<Pair<String, Int>> = combine(typedQuery, query, submitted, engine) { typed, now, sent, e ->
         if (e.startsOnButton) (if (now.isBlank()) "" else sent.text) to sent.nonce else typed to 0
     }.distinctUntilChanged()
@@ -292,7 +292,8 @@ class MainViewModel(
             val project = input.project
             if (project == null || input.text.isBlank()) { emit(SearchUiState(query = input.text)); return@transformLatest }
             val keyword = withContext(Dispatchers.Default) { keywordSearch(input, env, project) }
-            if (!input.engine.startsOnButton) { emit(toUi(input, project, env, keyword.first, keyword.second, null)); return@transformLatest }
+            // Engines 1 and 2 use no model: the pages with the words are the result.
+            if (!input.engine.usesModels) { emit(toUi(input, project, env, keyword.first, keyword.second, null)); return@transformLatest }
             // Engines 3 and 4: the pages with the words come at once, the pages by meaning a moment later.
             emit(toUi(input, project, env, keyword.first, keyword.second, "Looking for pages with the same meaning…"))
             val withMeaning = withContext(Dispatchers.Default) { withMeaning(input, project, env, keyword.first) }

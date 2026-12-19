@@ -57,7 +57,7 @@ class TexAndZipTest {
     @After fun tearDown() { stores.forget(projectId); db.close(); root.deleteRecursively() }
 
     private fun find(text: String) =
-        SearchService(stores).search(projectId, text, SearchEngine.OCR_SEARCH, SynonymList.EMPTY, null).hits
+        SearchService(stores).search(projectId, text, SearchEngine.NORMAL_SEARCH, SynonymList.EMPTY, null).hits
 
     @Test fun texTextIsSearchableAndAHitBelongsToThePdf() = runBlocking {
         val n = tex.attach(pdfId, "% my notes\n\\section{Sampling}\nThe Nyquist rate is \\frac{f_s}{2}.\n\nOther words about quantization.")

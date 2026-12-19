@@ -41,14 +41,14 @@ import ch.max.exampdfsearch.ui.main.LabelUi
 import ch.max.exampdfsearch.ui.theme.AppText
 import ch.max.exampdfsearch.ui.theme.Theme
 
-/** The four engines of REQUIREMENTS section 5, as the settings list them. Engines 3 and 4 come in later versions. */
+/** The four engines of REQUIREMENTS section 5, as the settings list them. */
 private data class EngineCard(val number: Int, val title: String, val text: String, val engine: SearchEngine?)
 
 private val EngineCards = listOf(
-    EngineCard(1, "OCR search", "Finds your exact words in all pages, also in scanned ones.", SearchEngine.OCR_SEARCH),
-    EngineCard(2, "Synonym search", "Also finds the words from your own synonym list.", SearchEngine.SYNONYM_SEARCH),
-    EngineCard(3, "RAG search, PDF pages only", "Finds pages with the same meaning and shows them.", SearchEngine.MEANING_SEARCH),
-    EngineCard(4, "Full RAG search, written answer", "Writes a short answer with links to the pages. Slower.", SearchEngine.ANSWER_SEARCH),
+    EngineCard(1, SearchEngine.NORMAL_SEARCH.title, "Finds your words while you type, also in scanned pages and with your synonym list.", SearchEngine.NORMAL_SEARCH),
+    EngineCard(2, SearchEngine.RAG_PLAIN.title, "Finds the places where your words stand close together, also in page pictures. Needs no download.", SearchEngine.RAG_PLAIN),
+    EngineCard(3, SearchEngine.RAG_CHECKED.title, "Also finds pages with the same meaning, and checks which pages fit your question. Needs both models.", SearchEngine.RAG_CHECKED),
+    EngineCard(4, SearchEngine.ANSWER_SEARCH.title, "Like engine 3, and writes a short answer with links to the pages. Slower.", SearchEngine.ANSWER_SEARCH),
 )
 
 /** Settings (screenshot 5): engine and label order belong to the project, appearance to the whole app. */
@@ -98,14 +98,16 @@ fun SettingsScreen(
                     Text(card.title, style = AppText.bodyBold, color = c.text)
                     Text(card.text, style = AppText.small, color = c.soft)
                     if (card.engine == null) Text("Comes in a later version", style = AppText.note, color = c.soft)
-                    if (card.engine == SearchEngine.MEANING_SEARCH) ModelPart(modelState, prepare, onDownloadModel, onPauseDownload, onDeleteModel)
-                    if (card.engine == SearchEngine.ANSWER_SEARCH) {
-                        if (!modelState.installed) Text("This engine also needs the model of engine 3. Load that one first.", style = AppText.note, color = c.soft)
+                    if (card.engine == SearchEngine.RAG_CHECKED) {
+                        Text("Meaning model", style = AppText.note, color = c.soft)
+                        ModelPart(modelState, prepare, onDownloadModel, onPauseDownload, onDeleteModel)
+                        Text("Answer model", style = AppText.note, color = c.soft)
                         ModelPart(
-                            answerModelState, pictures, onDownloadAnswerModel, onPauseAnswerDownload, onDeleteAnswerModel, deleteNote = "Engines 1 to 3 keep working.",
+                            answerModelState, pictures, onDownloadAnswerModel, onPauseAnswerDownload, onDeleteAnswerModel, deleteNote = "Engines 1 and 2 keep working.",
                             prepareLabel = "Reading page pictures", readyText = "All page pictures are read.",
                         )
                     }
+                    if (card.engine == SearchEngine.ANSWER_SEARCH) Text("Uses the same two models as engine 3.", style = AppText.note, color = c.soft)
                 }
             }
             Box(Modifier.height(8.dp))

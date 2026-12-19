@@ -84,14 +84,14 @@ class ExamPdfApp : Application() {
         database.projects().ids().forEach { MeaningWorker.schedule(this, it) }
     }
 
-    /** Deletes the model of engine 4. Engines 1 to 3 are not touched; projects on engine 4 go back to engine 3 (acceptance test 10). */
+    /** Deletes the answer model. Engines 1 and 2 are not touched; projects on engine 3 or 4 go to engine 2 (acceptance test 10). */
     suspend fun deleteAnswerModel() {
         answerModelManager.delete()
         answerService.release()
-        database.projects().moveEngine(4, 3)
+        database.projects().resetEnginesFrom(3)
     }
 
-    /** Deletes the model and everything made with it. Engines 1 and 2 are not touched (acceptance test 10). */
+    /** Deletes the meaning model and everything made with it. Engines 1 and 2 are not touched; projects on 3 or 4 go to 2 (acceptance test 10). */
     suspend fun deleteModel() {
         modelManager.delete()
         meaningService.release()

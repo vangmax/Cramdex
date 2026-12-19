@@ -61,4 +61,24 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
     }
 }
 
-val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+/**
+ * 4 to 5 (new engines, 2026-12-19): the old engines 1 (OCR search) and 2 (synonym search) are now engine 1 (normal
+ * search with synonyms); 3 and 4 keep their numbers. The default engine is 1. SQLite cannot change a column default,
+ * so the table is made again. Room turns foreign keys on only after the migration, so the other tables keep their rows.
+ */
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `projects_new` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, " +
+                "`createdAt` INTEGER NOT NULL, `engine` INTEGER NOT NULL DEFAULT 1)",
+        )
+        db.execSQL(
+            "INSERT INTO `projects_new` (`id`, `name`, `createdAt`, `engine`) " +
+                "SELECT `id`, `name`, `createdAt`, CASE WHEN `engine` IN (3, 4) THEN `engine` ELSE 1 END FROM `projects`",
+        )
+        db.execSQL("DROP TABLE `projects`")
+        db.execSQL("ALTER TABLE `projects_new` RENAME TO `projects`")
+    }
+}
+
+val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)

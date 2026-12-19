@@ -1,30 +1,41 @@
 package ch.max.exampdfsearch.search
 
-/** The search engines the owner can choose between in phase 2 (REQUIREMENTS section 5). */
+/**
+ * The search engines the owner can choose between (REQUIREMENTS section 5, new order of 2026-12-19).
+ * 1 searches while typing; 2 to 4 search on the Search button. 1 and 2 never load a model (S6).
+ */
 enum class SearchEngine(val number: Int, val title: String) {
-    OCR_SEARCH(1, "OCR search"),
-    SYNONYM_SEARCH(2, "Synonym search"),
-    MEANING_SEARCH(3, "RAG search, PDF pages only"),
+    NORMAL_SEARCH(1, "Normal search with synonyms"),
+    RAG_PLAIN(2, "RAG search, no model"),
+    RAG_CHECKED(3, "RAG search, PDF pages only"),
     ANSWER_SEARCH(4, "Full RAG search, written answer"),
     ;
 
     /** The name on the engine button of the search column, which has little room. The lists show the full [title]. */
-    val shortTitle: String get() = if (this == ANSWER_SEARCH) "Full RAG search" else title
+    val shortTitle: String get() = when (this) {
+        NORMAL_SEARCH -> "Normal search"
+        ANSWER_SEARCH -> "Full RAG search"
+        else -> title
+    }
 
-    /** Engines 3 and 4 search only when the owner presses Search (S1). Engines 1 and 2 search while typing. */
-    val startsOnButton: Boolean get() = number >= 3
+    /** Engines 2 to 4 search only when the owner presses Search (S1). Engine 1 searches while typing. */
+    val startsOnButton: Boolean get() = number >= 2
 
-    /** Engines 2 and up also use the synonym list. */
-    val usesSynonyms: Boolean get() = number >= 2
+    /** Every engine uses the synonym list. */
+    val usesSynonyms: Boolean get() = true
 
-    /** Engines 3 and 4 need a model that was downloaded (M2). */
-    val needsModel: Boolean get() = number >= 3
+    /** Engines 2 to 4 rank passages of the pages, also what was read from the page pictures ([PassageSearch]). */
+    val usesPassages: Boolean get() = number >= 2
 
-    /** Engine 4 writes its answer from the pages of engine 3, so it needs both models (M2). */
-    fun isAvailable(meaningModel: Boolean, answerModel: Boolean): Boolean = when (this) {
-        OCR_SEARCH, SYNONYM_SEARCH -> true
-        MEANING_SEARCH -> meaningModel
-        ANSWER_SEARCH -> meaningModel && answerModel
+    /** Engines 3 and 4 add the meaning search and let the answer model check the best pages. */
+    val usesModels: Boolean get() = number >= 3
+
+    /** Engines 3 and 4 need both models: meaning vectors, and the answer model for the check (M2). */
+    fun isAvailable(meaningModel: Boolean, answerModel: Boolean): Boolean = !usesModels || (meaningModel && answerModel)
+
+    companion object {
+        /** The engine stored with a project; an unknown number becomes engine 1. */
+        fun of(number: Int): SearchEngine = entries.find { it.number == number } ?: NORMAL_SEARCH
     }
 }
 
@@ -43,25 +54,27 @@ class SearchService(private val stores: IndexStores) {
         val question = engine.startsOnButton
         val plan = QueryBuilder.build(text, store.vocabulary(), if (engine.usesSynonyms) synonyms else SynonymList.EMPTY, question)
         val plain = plan.plain ?: return SearchOutcome.NONE
+        val find: (Match) -> Pair<List<RawHit>, String> =
+            if (engine.usesPassages) { m -> runPassages(store, m, pdfIds) } else { m -> run(store, m, pdfIds, question) }
 
-        val (base, baseMatch) = run(store, plain, pdfIds, question)
+        val (base, baseMatch) = find(plain)
         if (!plan.usedSynonyms) return SearchOutcome(base, plan.corrections, baseMatch)
 
         // A page that only the synonym query finds is marked, and counts less in the ranking.
-        val (withSynonyms, synMatch) = run(store, plan.withSynonyms!!, pdfIds, question)
+        val (withSynonyms, synMatch) = find(plan.withSynonyms!!)
         val exact = base.mapTo(HashSet()) { it.pdfId to it.page }
         return SearchOutcome(withSynonyms.map { if ((it.pdfId to it.page) in exact) it else it.copy(bySynonym = true) }, plan.corrections, synMatch)
     }
 
     /**
-     * Engines 1 and 2: pages with all words; if there are none, pages with any of the words.
-     * Engines 3 and 4 ([question]): with 1 or 2 words, pages with all of them and nothing else. With 3 or more words
+     * Engine 1: pages with all words; if there are none, pages with any of the words.
+     * Old page search for questions ([question], kept for tests): with 1 or 2 words, pages with all of them and nothing else. With 3 or more words
      * (a question), pages with most of them ([MostWords]): a question rarely has all its words on one page, but
      * "quantum key distribution" must not find every page with "key".
      */
     private fun run(store: IndexStore, match: Match, pdfIds: Set<Long>?, question: Boolean): Pair<List<RawHit>, String> {
         if (!question) {
-            // Engines 1 and 2 search exactly the words of the page, not what was read from its picture.
+            // Engine 1 searches exactly the words of the page, not what was read from its picture.
             val all = textOnly(match.all)
             val hits = store.search(all, pdfIds)
             if (hits.isNotEmpty() || match.groups.size == 1) return hits to all
@@ -72,6 +85,21 @@ class SearchService(private val stores: IndexStores) {
         val counts = HashMap<Pair<Long, Int>, Int>()
         for (g in match.groups) for (p in store.pagesWith(g, pdfIds)) counts.merge(p, 1, Int::plus)
         return MostWords.keep(store.search(match.any, pdfIds), counts, match.groups.size, need) to match.any
+    }
+
+    /**
+     * Engines 2 to 4: ranks short passages instead of whole pages ([PassageSearch]), in the page text and the picture text.
+     * With 1 or 2 words a page needs all of them, with 3 or more most of them ([MostWords]).
+     */
+    private fun runPassages(store: IndexStore, match: Match, pdfIds: Set<Long>?): Pair<List<RawHit>, String> {
+        val words = match.groups.size
+        val pageWords = HashMap<Pair<Long, Int>, Int>()
+        for (g in match.groups) for (p in store.pagesWith(g, pdfIds)) pageWords.merge(p, 1, Int::plus)
+        val passageWords = HashMap<Long, Int>()
+        if (words > 1) for (g in match.groups) for (r in store.passagesWith(g, pdfIds)) passageWords.merge(r, 1, Int::plus)
+        val passages = store.searchPassages(match.any, pdfIds)
+        if (words == 1) passages.forEach { passageWords[it.rowid] = 1 }
+        return PassageSearch.pages(passages, passageWords, pageWords, words, MostWords.needed(words)).take(RankingConfig.CANDIDATES) to match.any
     }
 
     /** Limits an FTS5 expression to the text column of the index. */
@@ -91,7 +119,7 @@ class SynonymRepository(private val filesDir: java.io.File) {
     }
 }
 
-/** Engines 3 and 4: when no page has every word of a longer question, the pages with most of the words. Pure Kotlin. */
+/** Engines 2 to 4: when no page has every word of a longer question, the pages with most of the words. Pure Kotlin. */
 object MostWords {
     /** How many of [words] a page must have, or null if every word is needed (fewer than 3 words). */
     fun needed(words: Int): Int? =

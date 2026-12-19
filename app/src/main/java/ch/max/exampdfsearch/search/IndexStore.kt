@@ -86,6 +86,14 @@ class IndexStore(private val file: File) {
         write.exec("CREATE TABLE IF NOT EXISTS passage_done(pdf_id INTEGER NOT NULL, page INTEGER NOT NULL, PRIMARY KEY(pdf_id, page)) WITHOUT ROWID")
         // Search fix step 3: pages whose picture was looked at (with or without a result).
         write.exec("CREATE TABLE IF NOT EXISTS picture_done(pdf_id INTEGER NOT NULL, page INTEGER NOT NULL, PRIMARY KEY(pdf_id, page)) WITHOUT ROWID")
+        // Engines 2 to 4 (2026-12-19): short passages of every page, so a search can rank the place where the words stand together.
+        write.exec("CREATE VIRTUAL TABLE IF NOT EXISTS passage_fts USING fts5($PASSAGE_COLUMNS)")
+        write.exec(
+            "CREATE TABLE IF NOT EXISTS passage_rows(pdf_id INTEGER NOT NULL, page INTEGER NOT NULL, picture INTEGER NOT NULL, " +
+                "fts_rowid INTEGER NOT NULL)",
+        )
+        write.exec("CREATE INDEX IF NOT EXISTS passage_rows_page ON passage_rows(pdf_id, page)")
+        fillPassages(write)
         return Connections(write, driver.open(file.absolutePath))
     }
 
@@ -107,6 +115,46 @@ class IndexStore(private val file: File) {
             runCatching { c.exec("ROLLBACK") }
             throw e
         }
+    }
+
+    /**
+     * An index made before 2026-12-19 has no passages: they are made once from the stored page and picture texts, so
+     * nothing has to be imported again. Takes about a second for 1000 pages. `user_version` marks that it was done.
+     */
+    private fun fillPassages(c: SQLiteConnection) {
+        if (c.query("PRAGMA user_version") { it.getLong(0) }.single() >= PASSAGES_VERSION) return
+        c.exec("BEGIN")
+        try {
+            c.exec("DELETE FROM passage_fts")
+            c.exec("DELETE FROM passage_rows")
+            val pages = c.query("SELECT i.pdf_id, i.page, f.text, f.picture FROM page_info i JOIN page_fts f ON f.rowid = i.fts_rowid") {
+                PageText(it.getLong(0), it.getLong(1).toInt(), it.getText(2), it.getTextOrEmpty(3))
+            }
+            for (p in pages) {
+                c.addPassages(p.pdfId, p.page, p.text, picture = false)
+                c.addPassages(p.pdfId, p.page, p.picture, picture = true)
+            }
+            c.exec("PRAGMA user_version = $PASSAGES_VERSION")
+            c.exec("COMMIT")
+        } catch (e: Throwable) {
+            runCatching { c.exec("ROLLBACK") }
+            throw e
+        }
+    }
+
+    private fun SQLiteConnection.addPassages(pdfId: Long, page: Int, text: String, picture: Boolean) {
+        for (passage in PassageSearch.split(text)) {
+            exec("INSERT INTO passage_fts(text, pdf_id, page) VALUES (?, ?, ?)", passage, pdfId, page)
+            val rowid = query("SELECT last_insert_rowid()") { it.getLong(0) }.single()
+            exec("INSERT INTO passage_rows VALUES (?, ?, ?, ?)", pdfId, page, if (picture) 1 else 0, rowid)
+        }
+    }
+
+    /** Removes the passages of a page: all of them, or only those of its picture text. */
+    private fun SQLiteConnection.removePassages(pdfId: Long, page: Int, onlyPicture: Boolean = false) {
+        val where = "pdf_id = ? AND page = ?" + if (onlyPicture) " AND picture = 1" else ""
+        query("SELECT fts_rowid FROM passage_rows WHERE $where", pdfId, page) { it.getLong(0) }.forEach { exec("DELETE FROM passage_fts WHERE rowid = ?", it) }
+        exec("DELETE FROM passage_rows WHERE $where", pdfId, page)
     }
 
     // Small helpers: values are bound by position, never put into the SQL text.
@@ -157,6 +205,7 @@ class IndexStore(private val file: File) {
             exec("INSERT INTO page_info VALUES (?, ?, ?, ?, ?)", pdfId, page, source.name, if (hardToRead) 1 else 0, rowid)
             for (w in words) exec("INSERT INTO ocr_words VALUES (?, ?, ?, ?, ?, ?, ?, ?)", pdfId, page, w.start, w.end, w.rect.left, w.rect.top, w.rect.right, w.rect.bottom)
             for (word in Words.split(text).toSet()) if (word.length >= 2) exec("INSERT OR IGNORE INTO vocab(word) VALUES (?)", word)
+            addPassages(pdfId, page, text, picture = false)
         }
         vectorVersion.value++
         versionFlow.value++
@@ -168,6 +217,7 @@ class IndexStore(private val file: File) {
         exec("DELETE FROM page_info WHERE pdf_id = ? AND page = ?", pdfId, page)
         exec("DELETE FROM ocr_words WHERE pdf_id = ? AND page = ?", pdfId, page)
         exec("DELETE FROM picture_done WHERE pdf_id = ? AND page = ?", pdfId, page)
+        removePassages(pdfId, page)
         dropVectors(pdfId, page)
     }
 
@@ -185,6 +235,8 @@ class IndexStore(private val file: File) {
             exec("DELETE FROM passage_vec WHERE pdf_id = ?", pdfId)
             exec("DELETE FROM passage_done WHERE pdf_id = ?", pdfId)
             exec("DELETE FROM picture_done WHERE pdf_id = ?", pdfId)
+            query("SELECT fts_rowid FROM passage_rows WHERE pdf_id = ?", pdfId) { it.getLong(0) }.forEach { exec("DELETE FROM passage_fts WHERE rowid = ?", it) }
+            exec("DELETE FROM passage_rows WHERE pdf_id = ?", pdfId)
         }
         vectorVersion.value++
         versionFlow.value++
@@ -197,6 +249,8 @@ class IndexStore(private val file: File) {
             exec("DELETE FROM page_info WHERE pdf_id = ? AND page < 0", pdfId)
             exec("DELETE FROM passage_vec WHERE pdf_id = ? AND page < 0", pdfId)
             exec("DELETE FROM passage_done WHERE pdf_id = ? AND page < 0", pdfId)
+            query("SELECT fts_rowid FROM passage_rows WHERE pdf_id = ? AND page < 0", pdfId) { it.getLong(0) }.forEach { exec("DELETE FROM passage_fts WHERE rowid = ?", it) }
+            exec("DELETE FROM passage_rows WHERE pdf_id = ? AND page < 0", pdfId)
         }
         vectorVersion.value++
         versionFlow.value++
@@ -240,6 +294,33 @@ class IndexStore(private val file: File) {
         val filter = if (pdfIds == null) "" else " AND pdf_id IN (${pdfIds.joinToString(",")})"
         return try {
             read { query("SELECT pdf_id, page FROM page_fts WHERE page_fts MATCH ?$filter", match) { it.getLong(0) to it.getLong(1).toInt() } }.toHashSet()
+        } catch (e: SQLiteException) {
+            emptySet()
+        }
+    }
+
+    /**
+     * Engines 2 to 4: passages that match an FTS5 [match] expression, best first (at most [limit]). Only pages of [pdfIds]
+     * if given. Score: higher is better. The snippet marks the matches with [Words.START] and [Words.END].
+     */
+    fun searchPassages(match: String, pdfIds: Set<Long>? = null, limit: Int = RankingConfig.PASSAGE_CANDIDATES): List<PassageHit> {
+        if (pdfIds != null && pdfIds.isEmpty()) return emptyList()
+        val filter = if (pdfIds == null) "" else " AND f.pdf_id IN (${pdfIds.joinToString(",")})"
+        val sql = "SELECT f.rowid, f.pdf_id, f.page, r.picture, snippet(passage_fts, 0, char(1), char(2), '…', 24), -bm25(passage_fts) " +
+            "FROM passage_fts f JOIN passage_rows r ON r.fts_rowid = f.rowid WHERE passage_fts MATCH ?$filter ORDER BY bm25(passage_fts) LIMIT $limit"
+        return try {
+            read { query(sql, match) { PassageHit(it.getLong(0), it.getLong(1), it.getLong(2).toInt(), it.getLong(3) == 1L, it.getText(4), it.getDouble(5)) } }
+        } catch (e: SQLiteException) {
+            emptyList()
+        }
+    }
+
+    /** Row ids of all passages that match an FTS5 [match] expression (fast, no score). */
+    fun passagesWith(match: String, pdfIds: Set<Long>? = null): Set<Long> {
+        if (pdfIds != null && pdfIds.isEmpty()) return emptySet()
+        val filter = if (pdfIds == null) "" else " AND pdf_id IN (${pdfIds.joinToString(",")})"
+        return try {
+            read { query("SELECT rowid FROM passage_fts WHERE passage_fts MATCH ?$filter", match) { it.getLong(0) } }.toHashSet()
         } catch (e: SQLiteException) {
             emptySet()
         }
@@ -351,6 +432,8 @@ class IndexStore(private val file: File) {
             if (row.second != expectedText) return@write false
             if (picture.isNotEmpty()) {
                 exec("UPDATE page_fts SET picture = ? WHERE rowid = ?", picture, row.first)
+                removePassages(pdfId, page, onlyPicture = true)
+                addPassages(pdfId, page, picture, picture = true)
                 for (word in Words.split(picture).toSet()) if (word.length >= 2) exec("INSERT OR IGNORE INTO vocab(word) VALUES (?)", word)
                 dropVectors(pdfId, page)
             }
@@ -384,6 +467,11 @@ class IndexStore(private val file: File) {
         } }
     }
 }
+
+private const val PASSAGE_COLUMNS = "text, pdf_id UNINDEXED, page UNINDEXED, tokenize = 'porter unicode61 remove_diacritics 2'"
+
+/** `user_version` of an index whose passages are filled. */
+private const val PASSAGES_VERSION = 1L
 
 private const val FTS_COLUMNS = "text, picture, pdf_id UNINDEXED, page UNINDEXED, tokenize = 'porter unicode61 remove_diacritics 2'"
 

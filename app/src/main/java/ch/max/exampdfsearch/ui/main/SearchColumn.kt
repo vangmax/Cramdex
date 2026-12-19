@@ -53,7 +53,7 @@ import ch.max.exampdfsearch.ui.theme.Theme
 
 /**
  * Search column, 388 dp wide, always visible (screenshots 1 and 3): search field, label filter, result list.
- * Engines 1 and 2 search while typing; the pause and the ranking are in the ViewModel.
+ * Engine 1 searches while typing; the pause and the ranking are in the ViewModel.
  */
 @Composable
 fun SearchColumn(
@@ -184,7 +184,9 @@ private fun Results(state: SearchUiState, readingNote: String?, engine: SearchEn
         if (state.query.isBlank()) item {
             Text(
                 if (engine == SearchEngine.ANSWER_SEARCH) "Type a question, then press Search. The pages come first, then a short written answer."
-                else if (engine.startsOnButton) "Type a word or a question, then press Search. This engine finds pages with the same meaning." else "Type a word to search all PDFs of this project.",
+                else if (engine == SearchEngine.RAG_CHECKED) "Type a word or a question, then press Search. This engine finds pages with the same meaning."
+                else if (engine.startsOnButton) "Type a word or a question, then press Search. Pages where your words stand close together come first."
+                else "Type a word to search all PDFs of this project.",
                 style = AppText.body, color = c.soft, modifier = Modifier.padding(16.dp),
             )
         } else if (state.results.isEmpty()) item {

@@ -8,7 +8,7 @@ data class LabelUi(val id: Long, val name: String, val palette: LabelPalette)
 /** A PDF as the menu shows it: display name and its effective label (own label, else folder label). Only readable PDFs. */
 data class PdfUi(val id: Long, val name: String, val label: LabelUi?)
 
-data class ProjectUi(val id: Long, val name: String, val engine: ch.max.exampdfsearch.search.SearchEngine = ch.max.exampdfsearch.search.SearchEngine.SYNONYM_SEARCH)
+data class ProjectUi(val id: Long, val name: String, val engine: ch.max.exampdfsearch.search.SearchEngine = ch.max.exampdfsearch.search.SearchEngine.NORMAL_SEARCH)
 
 /** A bookmark as the menu lists it (V4). [page] is 0-based. */
 data class BookmarkUi(val id: Long, val pdfId: Long, val name: String, val label: LabelUi?, val page: Int)

@@ -14,7 +14,7 @@ import androidx.room.RoomDatabase
         ProjectEntity::class, LabelEntity::class, FolderEntity::class,
         PdfFileEntity::class, OpenTabEntity::class, AppStateEntity::class, BookmarkEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {

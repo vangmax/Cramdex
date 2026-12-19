@@ -44,7 +44,7 @@ class IndexTest {
 
     @After fun tearDown() { stores.forget(1); root.deleteRecursively() }
 
-    private fun search(text: String, engine: SearchEngine = SearchEngine.SYNONYM_SEARCH, synonyms: String = "", ids: Set<Long>? = null) =
+    private fun search(text: String, engine: SearchEngine = SearchEngine.NORMAL_SEARCH, synonyms: String = "", ids: Set<Long>? = null) =
         SearchService(stores).search(1, text, engine, SynonymList.parse(synonyms), ids)
 
     private fun pages(vararg texts: String) = texts.forEachIndexed { i, t -> store.addPage(1, i, t) }
@@ -84,15 +84,15 @@ class IndexTest {
         // Acceptance test 4.
         pages("The foldover of the spectrum is a sampling effect.", "Nothing here.")
         val list = "aliasing = foldover, spectral folding"
-        assertTrue(search("aliasing", SearchEngine.OCR_SEARCH, list).hits.isEmpty())
-        val hit = search("aliasing", SearchEngine.SYNONYM_SEARCH, list).hits.single()
+        assertTrue(search("aliasing", SearchEngine.NORMAL_SEARCH, "").hits.isEmpty())
+        val hit = search("aliasing", SearchEngine.NORMAL_SEARCH, list).hits.single()
         assertEquals(0, hit.page)
         assertTrue(hit.bySynonym)
     }
 
     @Test fun anExactPageIsNotMarkedAsFoundBySynonym() {
         pages("Aliasing in detail.", "The foldover effect.")
-        val hits = search("aliasing", SearchEngine.SYNONYM_SEARCH, "aliasing = foldover").hits.associateBy { it.page }
+        val hits = search("aliasing", SearchEngine.NORMAL_SEARCH, "aliasing = foldover").hits.associateBy { it.page }
         assertFalse(hits.getValue(0).bySynonym)
         assertTrue(hits.getValue(1).bySynonym)
     }
@@ -215,7 +215,7 @@ class IndexProcessorTest {
         assertEquals(PageSource.OCR, store.pageInfo(id, 1)!!.source)
         assertFalse(store.pageInfo(id, 1)!!.hardToRead)
         // Acceptance test 5: the picture page is found by its recognised text.
-        val hits = SearchService(stores).search(projectId, "quantization", SearchEngine.OCR_SEARCH, SynonymList.EMPTY, null).hits
+        val hits = SearchService(stores).search(projectId, "quantization", SearchEngine.NORMAL_SEARCH, SynonymList.EMPTY, null).hits
         assertEquals(listOf(1), hits.map { it.page })
     }
 
@@ -247,7 +247,7 @@ class IndexProcessorTest {
         processor(null).processProject(projectId)
         val store = stores.get(projectId)
         assertEquals(3, store.pageCount(id))
-        assertEquals(1, SearchService(stores).search(projectId, "marker", SearchEngine.OCR_SEARCH, SynonymList.EMPTY, null).hits.size) // page 0 was not read again
+        assertEquals(1, SearchService(stores).search(projectId, "marker", SearchEngine.NORMAL_SEARCH, SynonymList.EMPTY, null).hits.size) // page 0 was not read again
     }
 
     @Test fun everyPdfOfTheProjectIsRead() = runBlocking {

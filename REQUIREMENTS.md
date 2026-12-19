@@ -50,21 +50,21 @@ PDFs often have very long file names. The owner does not need to rename them bef
 For new labels, offer 5 more colours with a contrast of at least 4.5:1 in both modes.
 
 ## 5. Search
-The owner chooses one of four engines in the settings, per project. The default is engine 2.
+The owner chooses one of four engines in the settings, per project. The default is engine 1. (New order of 2026-12-19: the old engines 1 and 2 are now engine 1.)
 
 | | Name in the app | Finds | Starts |
 |---|---|---|---|
-| 1 | OCR search | Exact words, plurals and small typos, in normal and scanned pages | While typing |
-| 2 | Synonym search | Like 1, plus the words of the owner's synonym list | While typing |
-| 3 | RAG search, PDF pages only | Pages with the same meaning, combined with the hits of engine 2 | On "Search" |
-| 4 | Full RAG search, written answer | Like 3, plus a short written answer from these pages | On "Search" |
+| 1 | Normal search with synonyms | Exact words, plurals and small typos, in normal and scanned pages, plus the words of the owner's synonym list | While typing |
+| 2 | RAG search, no model | Short passages (about 60 words) ranked by how well and how close together the words fit, in the page text and the picture text. One result per page. No model at search time | On "Search" |
+| 3 | RAG search, PDF pages only | Like 2, plus pages with the same meaning, and the answer model checks which pages fit | On "Search" |
+| 4 | Full RAG search, written answer | Like 3, plus a short written answer from the checked pages | On "Search" |
 
-- S1. Engines 1 and 2 search after a 200 ms typing pause. Engines 3 and 4 wait for the Search button or the keyboard's search key.
+- S1. Engine 1 searches after a 200 ms typing pause. Engines 2 to 4 wait for the Search button or the keyboard's search key.
 - S2. A result shows the display name in its coloured box (L4), the page number, the label, and a text passage with the match highlighted. If it was found by a synonym or by meaning, say so.
 - S3. One result per page. Several matches on a page are one result.
 - S4. A filter row shows "All" and every label. One filter is active at a time.
 - S5. Tapping a result closes the keyboard and opens the page in the viewer. The result list stays visible.
-- S6. Engines 1 and 2 must never load or call the models of engines 3 and 4.
+- S6. Engines 1 and 2 must never load or call a model. (Engine 2 searches the picture text that the answer model wrote at import, if there is one.)
 - S7. "Look up on Wikipedia" opens the search term in the browser. Disable it without a connection, and hide it while the keyboard is open.
 - S8. No hits: show what the owner can try next (spelling, other label, other engine).
 
@@ -75,7 +75,7 @@ The owner chooses one of four engines in the settings, per project. The default 
 
 ### Ranking
 The label order is a **bonus**, not a strict sort: a clearly better match from a lower label still wins.
-1. Normalise the scores to 0…1 for each search: keyword score and, for engines 3 and 4, meaning score.
+1. Normalise the scores to 0…1 for each search: keyword score (engine 1: page; engines 2 to 4: best passage, see the table) and, for engines 3 and 4, meaning score.
 2. `relevance` = keyword score (engines 1 and 2), or `0.5 * keyword + 0.5 * meaning` (engines 3 and 4). A synonym match counts 0.8 of an exact match.
 3. `final = relevance + bonus`, with the bonus by label position: `0.10, 0.075, 0.05, 0.025, 0`. Labels after the fifth get 0.
 4. Keep all these numbers as named constants in one file, `RankingConfig.kt`, so the owner can tune them.
@@ -88,11 +88,11 @@ The label order can be changed in the settings. Results update at once.
 - R3. At most about 80 words. If the passages do not contain the answer, say "Not found in your PDFs".
 - R4. A stop button ends the writing. A new search stops it too.
 - R5. Always show: "Written from these pages. Check them before you use it."
-- R6. If the model is missing, the memory is too low or it fails, the search still works like engine 3 and a short message explains why.
+- R6. If the model is missing, the memory is too low or it fails, the search still works like engine 2 and a short message explains why.
 
 ### Model download
-- M1. The models are not part of the app file. The settings offer the download for engine 3 and engine 4 separately, with size, progress and resume.
-- M2. An engine whose model is missing can be selected only after the download. Engines 1 and 2 need no download.
+- M1. The models are not part of the app file. The settings offer the download of the meaning model and the answer model separately, with size, progress and resume.
+- M2. An engine whose model is missing can be selected only after the download. Engines 1 and 2 need no download; engines 3 and 4 need both models. Deleting a model moves projects on engine 3 or 4 to engine 2.
 - M3. After the model for engine 3 is loaded, compute the missing data for all PDFs in the background and show the progress.
 
 ## 6. PDF viewer
@@ -157,7 +157,7 @@ If engine 4 cannot reach 10 s, keep it, show the pages first and tell the owner 
 1. Import a folder with subfolders "Slides" and "Script" in flight mode. Both get their labels without any typing.
 2. Set the label of a folder with 4 PDFs to "Exercises". All 4 change colour, except one that has its own label.
 3. The 4 long file names of one lecture series get short, different display names. Renaming one does not change the file.
-4. With `aliasing = foldover` in the list, engine 2 finds a page that says only "foldover". Engine 1 does not.
+4. With `aliasing = foldover` in the list, engine 1 finds a page that says only "foldover". Without the list it does not.
 5. A scanned PDF without text is found with engine 1.
 6. Move "Script" to the first place. With equally good matches, the script now comes first. A much better match from "Exams" still wins.
 7. Open 5 hits from 3 PDFs. There are exactly 3 tabs.

@@ -89,4 +89,26 @@ class MigrationTest {
         val duplicate = runCatching { db.execSQL("INSERT INTO bookmarks (projectId, pdfId, page, createdAt) VALUES (1, 7, 3, 1)") }
         assertEquals(true, duplicate.isFailure)
     }
+
+    @Test fun migrate4To5MapsOldEnginesAndKeepsChildRows() {
+        helper.createDatabase("migration-test-5", 4).apply {
+            for ((id, engine) in listOf(1 to 1, 2 to 2, 3 to 3, 4 to 4)) execSQL("INSERT INTO projects (id, name, createdAt, engine) VALUES ($id, 'P$id', 0, $engine)")
+            execSQL("INSERT INTO folders (id, projectId, parentId, name, labelId) VALUES (1, 3, NULL, 'Slides', NULL)")
+            execSQL(
+                "INSERT INTO pdf_files (id, projectId, folderId, displayName, nameEditedByOwner, originalName, sha256, storedName, pageCount, status, indexedPages, indexDone, hasTex) " +
+                    "VALUES (7, 3, 1, 'A', 0, 'a.pdf', 'abc', '7.pdf', 48, 'READY', 48, 1, 0)",
+            )
+            execSQL("INSERT INTO bookmarks (projectId, pdfId, page, createdAt) VALUES (3, 7, 2, 0)")
+            close()
+        }
+        val db = helper.runMigrationsAndValidate("migration-test-5", 5, true, MIGRATION_4_5)
+        db.query("SELECT id, engine FROM projects ORDER BY id").use {
+            val engines = buildList { while (it.moveToNext()) add(it.getInt(1)) }
+            assertEquals(listOf(1, 1, 3, 4), engines)  // old 1 and 2 are the new engine 1
+        }
+        db.query("SELECT COUNT(*) FROM pdf_files").use { it.moveToFirst(); assertEquals(1, it.getInt(0)) }
+        db.query("SELECT COUNT(*) FROM bookmarks").use { it.moveToFirst(); assertEquals(1, it.getInt(0)) }
+        db.execSQL("INSERT INTO projects (name, createdAt) VALUES ('New', 0)")
+        db.query("SELECT id, engine FROM projects WHERE name = 'New'").use { it.moveToFirst(); assertEquals(5, it.getInt(0)); assertEquals(1, it.getInt(1)) }
+    }
 }
