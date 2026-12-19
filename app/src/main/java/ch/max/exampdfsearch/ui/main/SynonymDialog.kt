@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -73,6 +75,9 @@ fun SynonymDialog(
     val scope = rememberCoroutineScope()
     var text by remember { mutableStateOf(initialText) }
     var suggestions by remember { mutableStateOf<List<AbbreviationSuggestion>?>(null) }
+    // Only one suggestion list is shown at a time; with both there, two tabs switch (owner's report 2026-12-19:
+    // the model list and the abbreviations shared the height and ran into each other).
+    var showAbbreviations by remember { mutableStateOf(false) }
 
     fun addLine(line: String) {
         if (line.trim() !in text.lines().map { it.trim() }) text = (text.trimEnd() + "\n" + line).trim()
@@ -120,24 +125,31 @@ fun SynonymDialog(
                     if (!keyboardOpen) Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("Suggestions", style = AppText.bodyBold, color = c.text)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            AppButton("Suggest abbreviations", { scope.launch { suggestions = loadSuggestions() } }, c.text, border = c.line)
-                            AppButton("Create list from PDFs", onCreateList, c.text, enabled = gen is SynonymGenUi.Idle, border = c.accent)
+                            AppButton("Suggest abbreviations", { scope.launch { suggestions = loadSuggestions(); showAbbreviations = true } }, c.text, border = c.line)
+                            AppButton("Create list from PDFs", { onCreateList(); showAbbreviations = false }, c.text, enabled = gen is SynonymGenUi.Idle, border = c.accent)
+                        }
+                        val hasModelList = !(gen is SynonymGenUi.Idle && gen.error == null)
+                        val abbreviations = suggestions
+                        if (hasModelList && abbreviations != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            val modelCount = (gen as? SynonymGenUi.Ready)?.lines?.size
+                            Tab(if (modelCount != null) "From the model ($modelCount)" else "From the model", !showAbbreviations) { showAbbreviations = false }
+                            Tab("Abbreviations (${abbreviations.size})", showAbbreviations) { showAbbreviations = true }
                         }
                         val have = text.lines().map { it.trim() }.toSet()
-                        val genShown = GeneratedList(gen, have, onStop = onStopList, onClear = onClearList) { lines -> lines.forEach { addLine(it) }; onSave(text) }
-                        val abbrevShown = suggestions?.let { list ->
-                            if (list.isEmpty()) Text("No new abbreviations found in your PDFs.", style = AppText.small, color = c.soft)
+                        if (abbreviations != null && (showAbbreviations || !hasModelList)) {
+                            if (abbreviations.isEmpty()) Text("No new abbreviations found in your PDFs.", style = AppText.small, color = c.soft)
                             else LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
-                                items(list, key = { it.toLine() }) { s ->
+                                items(abbreviations, key = { it.toLine() }) { s ->
                                     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Text(s.toLine(), style = AppText.body, color = c.text, modifier = Modifier.weight(1f))
-                                        AppButton("Add", { addLine(s.toLine()); suggestions = list - s }, c.text, border = c.accent)
+                                        AppButton("Add", { addLine(s.toLine()); suggestions = abbreviations - s }, c.text, border = c.accent)
                                     }
                                 }
                             }
-                            true
-                        } ?: false
-                        if (!genShown && !abbrevShown) Text(
+                            AppButton("Close list", { suggestions = null; showAbbreviations = false }, c.text, border = c.line)
+                        } else if (hasModelList) {
+                            GeneratedList(gen, have, onStop = onStopList, onClear = onClearList) { lines -> lines.forEach { addLine(it) }; onSave(text) }
+                        } else Text(
                             "Let the app find abbreviations in your PDFs, or let the answer model make a whole list. You check every group before it is added.",
                             style = AppText.small, color = c.soft,
                         )
@@ -157,10 +169,8 @@ fun SynonymDialog(
  * check box per group (all chosen at first). "Add selected" puts the chosen groups into the text above (Save keeps them).
  */
 @Composable
-private fun ColumnScope.GeneratedList(gen: SynonymGenUi, have: Set<String>, onStop: () -> Unit, onClear: () -> Unit, onAdd: (List<String>) -> Unit): Boolean {
+private fun ColumnScope.GeneratedList(gen: SynonymGenUi, have: Set<String>, onStop: () -> Unit, onClear: () -> Unit, onAdd: (List<String>) -> Unit) {
     val c = Theme.colors
-    // Returns false when it shows nothing, so the dialog can show a hint instead.
-    if (gen is SynonymGenUi.Idle && gen.error == null) return false
     when (gen) {
         SynonymGenUi.NeedsModel -> Text("To create a list from your PDFs, download the answer model in Settings first.", style = AppText.small, color = c.soft)
         is SynonymGenUi.Idle -> if (gen.error != null) Text(gen.error, style = AppText.small, color = c.text)
@@ -204,5 +214,12 @@ private fun ColumnScope.GeneratedList(gen: SynonymGenUi, have: Set<String>, onSt
             }
         }
     }
-    return true
+}
+
+/** One of the two tabs above the suggestions: filled when chosen. */
+@Composable
+private fun Tab(text: String, selected: Boolean, onClick: () -> Unit) {
+    val c = Theme.colors
+    if (selected) AppButton(text, onClick, c.onAccent, fill = c.accent, border = c.accent, modifier = Modifier.semantics { this.selected = true })
+    else AppButton(text, onClick, c.text, border = c.line)
 }
