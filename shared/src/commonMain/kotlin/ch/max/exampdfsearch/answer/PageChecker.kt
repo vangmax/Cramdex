@@ -1,5 +1,6 @@
 package ch.max.exampdfsearch.answer
 
+import ch.max.exampdfsearch.AppLog
 import ch.max.exampdfsearch.search.RankingConfig
 
 /**
@@ -17,9 +18,9 @@ class PageChecker(private val answers: AnswerService) {
             val t = System.nanoTime()
             val reply = answers.complete(PageCheck.prompt(question, group), MAX_TOKENS)
             val chosen = PageCheck.parse(reply, group.size)
-            android.util.Log.i("Check", "\"$question\": ${group.size} pages in ${(System.nanoTime() - t) / 1_000_000} ms -> '${reply.trim().take(60)}'")
-            if (android.util.Log.isLoggable("Check", android.util.Log.DEBUG)) group.forEachIndexed { i, c ->
-                android.util.Log.d("Check", "  [${i + 1}] pdf ${c.key.first} p${c.key.second + 1}: ${c.passage.take(150)}")
+            AppLog.i("Check", "\"$question\": ${group.size} pages in ${(System.nanoTime() - t) / 1_000_000} ms -> '${reply.trim().take(60)}'")
+            if (AppLog.isDebug("Check")) group.forEachIndexed { i, c ->
+                AppLog.d("Check", "  [${i + 1}] pdf ${c.key.first} p${c.key.second + 1}: ${c.passage.take(150)}")
             }
             if (chosen != null) group.forEachIndexed { i, c -> verdicts[c.key] = (i + 1) in chosen }
         }

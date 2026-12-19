@@ -46,6 +46,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":shared"))
     implementation(libs.androidx.sqlite.bundled)
     implementation(libs.mlkit.text)
     implementation(libs.pdfium.android)

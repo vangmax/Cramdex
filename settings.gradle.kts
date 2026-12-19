@@ -15,3 +15,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "Cramdex"
 include(":app")
+include(":shared")

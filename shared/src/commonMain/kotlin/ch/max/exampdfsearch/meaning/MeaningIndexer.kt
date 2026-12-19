@@ -1,5 +1,6 @@
 package ch.max.exampdfsearch.meaning
 
+import ch.max.exampdfsearch.AppLog
 import ch.max.exampdfsearch.search.IndexStores
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -62,7 +63,7 @@ class MeaningIndexer(private val stores: IndexStores, private val service: Meani
         return try {
             model.embedDocuments(passages)
         } catch (e: Throwable) {
-            android.util.Log.w("Meaning", "batch of ${passages.size} failed (${e.message?.take(100)}), trying one by one")
+            AppLog.w("Meaning", "batch of ${passages.size} failed (${e.message?.take(100)}), trying one by one")
             passages.map { embedOne(model, it) }
         }
     }

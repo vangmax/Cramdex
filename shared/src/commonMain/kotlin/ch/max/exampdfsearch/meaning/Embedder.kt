@@ -1,5 +1,6 @@
 package ch.max.exampdfsearch.meaning
 
+import ch.max.exampdfsearch.AppLog
 import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.EmbeddingEngine
 import com.google.ai.edge.litertlm.EmbeddingEngineConfig
@@ -43,7 +44,7 @@ class LiteRtEmbedder(
         )
         val t = System.nanoTime()
         e.initialize()
-        android.util.Log.i("Meaning", "model loaded on the ${if (useGpu) "GPU" else "CPU"} in ${(System.nanoTime() - t) / 1_000_000} ms")
+        AppLog.i("Meaning", "model loaded on the ${if (useGpu) "GPU" else "CPU"} in ${(System.nanoTime() - t) / 1_000_000} ms")
         engine = e
         e
     }
@@ -55,7 +56,7 @@ class LiteRtEmbedder(
             block(engine())
         } catch (e: Throwable) {
             if (!useGpu || e.message?.contains("sequence length") == true) throw e
-            android.util.Log.w("Meaning", "GPU failed (${e.message?.take(100)}), using the CPU")
+            AppLog.w("Meaning", "GPU failed (${e.message?.take(100)}), using the CPU")
             quietly { engine?.close() }
             engine = null
             useGpu = false
@@ -68,7 +69,7 @@ class LiteRtEmbedder(
             val inputs = chunk.map { listOf<InputData>(InputData.Text(MeaningModel.DOCUMENT_PREFIX + it.trim())) }
             val t = System.nanoTime()
             guarded { it.computeEmbeddingBatch(inputs, options) }.map { r -> VectorMath.normalised(r.embedding) }
-                .also { android.util.Log.i("Meaning", "embedded ${chunk.size} passages in ${(System.nanoTime() - t) / 1_000_000} ms") }
+                .also { AppLog.i("Meaning", "embedded ${chunk.size} passages in ${(System.nanoTime() - t) / 1_000_000} ms") }
         }
 
     override fun embedQuery(text: String): FloatArray =

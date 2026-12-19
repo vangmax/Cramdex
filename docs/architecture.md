@@ -1,7 +1,21 @@
 # Architecture
 
-Cramdex is a single-module Android app (`app/`) in Kotlin with Jetpack Compose. The package is `ch.max.exampdfsearch`
-(it kept the old name so the installed app and its data stay in place).
+Cramdex is written in Kotlin with Jetpack Compose. The package is `ch.max.exampdfsearch` (it kept the old name so the
+installed app and its data stay in place). A desktop version (Windows, Linux, macOS) is being built.
+
+## Modules
+
+| Module | What is in it |
+|---|---|
+| `shared/` | Kotlin Multiplatform library with two targets, `android` and `jvm` (desktop). Holds everything with no Android types: query building, ranking, passages, the FTS5 index (`IndexStore`, `androidx.sqlite`, which also runs on the desktop), the model code (`LiteRtEmbedder`, `AnswerService`), page check, picture text rules, display names, ZIP import, model download, viewer math, and `AppLog`. |
+| `app/` | The Android app: Room database, import with the system picker and WorkManager, PDFium and ML Kit wrappers, the indexer, and all screens. |
+| `tools/desktop-spike/` | The desktop check from plan step 1 (not part of the build). |
+
+Both targets are JVMs, so `shared/src/commonMain` may use JDK classes (`java.io.File`, `java.util.zip`, ...).
+LiteRT-LM has the same Kotlin API on Android (`litertlm-android`) and on the desktop (`litertlm-jvm`): the shared code
+is compiled against the desktop artifact (`compileOnly`) and each target runs with its own one. The shared code logs
+through `AppLog`. Android sends it to logcat with the same tags as before (`AndroidLogSink`, set in `ExamPdfApp`).
+The packages below are split across the two modules, with the same package names in both.
 
 ## Packages
 
@@ -19,8 +33,8 @@ Cramdex is a single-module Android app (`app/`) in Kotlin with Jetpack Compose. 
 | `ui` | Compose screens: `main` (search column, viewer pane, menu, dialogs, `MainViewModel`), `files` (Add or label PDFs), `settings`, `viewer`, `components`, `theme` |
 
 Most rules are kept in pure Kotlin objects with no Android types (for example `DisplayNameMaker`, `QueryBuilder`,
-`Ranker`, `PassageSearch`, `PageCheck`, `AnswerParser`, `SynonymGenerator`, `ViewerMath`), so the unit tests in
-`app/src/test` run on the PC.
+`Ranker`, `PassageSearch`, `PageCheck`, `AnswerParser`, `SynonymGenerator`, `ViewerMath`), so most unit tests are in
+`shared/src/jvmTest` and run on the PC. The few that need Android or Compose types are in `app/src/test`.
 
 ## Data on the tablet
 

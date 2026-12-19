@@ -71,6 +71,7 @@ class ExamPdfApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        AppLog.sink = AndroidLogSink
         // I5: reading continues after a restart. WorkManager keeps its own queue; this also covers a lost one.
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             database.pdfs().projectsWithPending().forEach { ImportWorker.schedule(this@ExamPdfApp, it) }

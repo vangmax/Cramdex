@@ -1,5 +1,6 @@
 package ch.max.exampdfsearch.answer
 
+import ch.max.exampdfsearch.AppLog
 import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.Content
 import com.google.ai.edge.litertlm.Contents
@@ -76,12 +77,12 @@ class LiteRtAnswerWriter(private val modelFile: File, private val cacheDir: File
             try {
                 e = create(gpu, withVision); useGpu = gpu; vision = withVision; break
             } catch (t: Throwable) {
-                android.util.Log.w("Answer", "loading failed (gpu=$gpu, pictures=$withVision): ${t.message?.take(100)}")
+                AppLog.w("Answer", "loading failed (gpu=$gpu, pictures=$withVision): ${t.message?.take(100)}")
                 last = t
             }
         }
         if (e == null) throw last ?: IllegalStateException("model not loaded")
-        android.util.Log.i("Answer", "model loaded on the ${if (useGpu) "GPU" else "CPU"} (pictures: $vision) in ${(System.nanoTime() - t) / 1_000_000} ms")
+        AppLog.i("Answer", "model loaded on the ${if (useGpu) "GPU" else "CPU"} (pictures: $vision) in ${(System.nanoTime() - t) / 1_000_000} ms")
         engine = e
         e
     }
@@ -133,7 +134,7 @@ class LiteRtAnswerWriter(private val modelFile: File, private val cacheDir: File
                     text.append(message.toString()); trySend(text.toString())
                 }
                 override fun onDone() {
-                    android.util.Log.i("Answer", "answer written: first word after ${(first - started) / 1_000_000} ms, whole answer ${(System.nanoTime() - started) / 1_000_000} ms, ${text.length} characters")
+                    AppLog.i("Answer", "answer written: first word after ${(first - started) / 1_000_000} ms, whole answer ${(System.nanoTime() - started) / 1_000_000} ms, ${text.length} characters")
                     close()
                 }
                 override fun onError(throwable: Throwable) { close(throwable) }
@@ -186,7 +187,7 @@ class AnswerService(
         return try {
             createWriter(files.file, cacheDir).also { w -> (w as? LiteRtAnswerWriter)?.load(); writer = w }
         } catch (e: Throwable) {
-            android.util.Log.w("Answer", "could not load the model: ${e.message}")
+            AppLog.w("Answer", "could not load the model: ${e.message}")
             throw AnswerUnavailable("The model for written answers could not be loaded.")
         }
     }

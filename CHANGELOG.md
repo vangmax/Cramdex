@@ -11,6 +11,9 @@
 ### Desktop version (in progress)
 - Step 1: check of PDFium, Tesseract OCR and both models on a Linux PC, on the GPU and the CPU (`tools/desktop-spike`,
   `docs/measurements/desktop-spike.md`).
+- Step 2: new `shared/` module (Kotlin Multiplatform, targets Android and desktop JVM) with all code that has no
+  Android types, including the search index and the model code, and its 193 unit tests. The Android app depends on it
+  and works as before.
 
 ## 0.1 (development builds, December 2026)
 

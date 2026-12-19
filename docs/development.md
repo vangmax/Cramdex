@@ -11,7 +11,7 @@
 ## Everyday commands
 
 ```bash
-./gradlew test             # unit tests on the PC (app/src/test)
+./gradlew test             # unit tests on the PC (shared/src/jvmTest and app/src/test)
 ./gradlew installDebug     # build and install on the tablet; app data is kept
 ./gradlew lintDebug        # Android lint, report in app/build/reports/lint-results-debug.html
 ```
