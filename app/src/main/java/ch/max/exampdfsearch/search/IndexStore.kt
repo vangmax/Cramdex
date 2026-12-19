@@ -352,6 +352,9 @@ class IndexStore(private val file: File) {
     /** The text of every indexed page (for abbreviation suggestions). */
     fun allTexts(): List<String> = read { query("SELECT text FROM page_fts") { it.getText(0) } }
 
+    /** The text and the picture text of every indexed page, one string per page (for the synonym suggestions). */
+    fun allPageTexts(): List<String> = read { query("SELECT text, picture FROM page_fts") { it.getText(0) + " " + it.getTextOrEmpty(1) } }
+
     // ---------------------------------------------------------------- Meaning search (phase 4)
 
     /** Pages (page number, text and picture text) that have no passage vectors yet, in the order of the PDFs. At most [limit]. */

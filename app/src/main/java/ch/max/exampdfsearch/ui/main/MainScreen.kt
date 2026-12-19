@@ -75,6 +75,8 @@ fun MainScreen(vm: MainViewModel) {
     val engine by vm.engine.collectAsStateWithLifecycle()
     val filter by vm.filter.collectAsStateWithLifecycle()
     val readingNote by vm.readingNote.collectAsStateWithLifecycle()
+    val synonymOffer by vm.synonymOffer.collectAsStateWithLifecycle()
+    val synonymGen by vm.synonymGen.collectAsStateWithLifecycle()
     val hitNav by vm.hitNav.collectAsStateWithLifecycle()
     val jump by vm.jump.collectAsStateWithLifecycle()
     val synonymText by vm.synonymText.collectAsStateWithLifecycle()
@@ -189,6 +191,9 @@ fun MainScreen(vm: MainViewModel) {
                 onSynonyms = { showSynonyms = true },
                 answer = answer, onStopAnswer = vm::stopAnswer, onOpenSource = vm::openSource,
                 online = online,
+                synonymOffer = synonymOffer,
+                onCreateSynonyms = { vm.startSynonymSuggestions(); showSynonyms = true },
+                onDismissSynonymOffer = vm::dismissSynonymOffer,
                 onWikipedia = {
                     WikipediaLink.url(query)?.let { url ->
                         runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
@@ -218,6 +223,7 @@ fun MainScreen(vm: MainViewModel) {
             onImportClick = { importFile.launch(arrayOf("text/*")) },
             onExport = { exportText = it; exportFile.launch("synonyms.txt") },
             loadSuggestions = vm::abbreviationSuggestions,
+            gen = synonymGen, onCreateList = vm::startSynonymSuggestions, onStopList = vm::stopSynonymSuggestions, onClearList = vm::clearSynonymSuggestions,
             onSave = vm::saveSynonyms, onDismiss = { showSynonyms = false },
         )
     }

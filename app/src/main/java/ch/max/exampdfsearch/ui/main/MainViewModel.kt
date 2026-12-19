@@ -433,6 +433,75 @@ class MainViewModel(
         if (readable == done && waiting == 0) null else "Reading PDFs: $done of ${readable + waiting} ready. More pages are found while this goes on."
     }.distinctUntilChanged().hold(null)
 
+    // Part B (2026-12-19): the synonym list made by the answer model.
+
+    private val suggestionStore = ch.max.exampdfsearch.answer.SynonymSuggestionStore(app.filesDir)
+    private val suggestionRefresh = MutableStateFlow(0)
+
+    /** What the synonym dialog shows about the suggestions of the answer model. */
+    val synonymGen: StateFlow<SynonymGenUi> =
+        combine(currentProject, answerModelManager.state.map { it.installed }.distinctUntilChanged(), suggestionRefresh) { p, m, _ -> p to m }
+            .flatMapLatest { (p, model) ->
+                if (p == null) flowOf(SynonymGenUi.Idle(null))
+                else androidx.work.WorkManager.getInstance(app).getWorkInfosForUniqueWorkFlow(ch.max.exampdfsearch.answer.SynonymWorker.name(p.id)).map { infos ->
+                    val info = infos.lastOrNull()
+                    val running = info != null && !info.state.isFinished
+                    val saved = withContext(Dispatchers.IO) { suggestionStore.load(p.id) }
+                    when {
+                        running -> SynonymGenUi.Running(
+                            info!!.progress.getInt(ch.max.exampdfsearch.answer.SynonymWorker.KEY_DONE, 0),
+                            info.progress.getInt(ch.max.exampdfsearch.answer.SynonymWorker.KEY_TOTAL, 0),
+                        )
+                        saved != null -> SynonymGenUi.Ready(saved.lines)
+                        !model -> SynonymGenUi.NeedsModel
+                        else -> SynonymGenUi.Idle(
+                            if (info?.state == androidx.work.WorkInfo.State.FAILED) info.outputData.getString(ch.max.exampdfsearch.answer.SynonymWorker.KEY_ERROR) ?: "The list could not be made." else null,
+                        )
+                    }
+                }
+            }
+            .distinctUntilChanged().hold(SynonymGenUi.Idle(null))
+
+    fun startSynonymSuggestions() {
+        val p = currentProject.value ?: return
+        if (!answerModelManager.state.value.installed) return
+        viewModelScope.launch(Dispatchers.IO) {
+            suggestionStore.answerOffer(p.id)
+            ch.max.exampdfsearch.answer.SynonymWorker.start(app, p.id)
+            suggestionRefresh.value++
+        }
+    }
+
+    fun stopSynonymSuggestions() {
+        val p = currentProject.value ?: return
+        ch.max.exampdfsearch.answer.SynonymWorker.stop(app, p.id)
+    }
+
+    /** The owner added the chosen suggestions, or discarded them. */
+    fun clearSynonymSuggestions() {
+        val p = currentProject.value ?: return
+        viewModelScope.launch(Dispatchers.IO) { suggestionStore.clear(p.id); suggestionRefresh.value++ }
+    }
+
+    /** "Not now" on the offer after the import. */
+    fun dismissSynonymOffer() {
+        val p = currentProject.value ?: return
+        viewModelScope.launch(Dispatchers.IO) { suggestionStore.answerOffer(p.id); suggestionRefresh.value++ }
+    }
+
+    /**
+     * The offer after the import ("Create a synonym list from your PDFs?"), or null: shown once per project, when all
+     * PDFs are read, the list is empty and no suggestions are there or being made.
+     */
+    val synonymOffer: StateFlow<SynonymOfferUi?> = combine(
+        combine(currentProject, readingNote, files) { p, note, f -> Triple(p, note, f.readyCount) },
+        synonymText, synonymGen, suggestionRefresh,
+    ) { (p, note, ready), text, gen, _ ->
+        if (p == null || note != null || ready == 0 || text.isNotBlank()) return@combine null
+        if (gen !is SynonymGenUi.Idle && gen !is SynonymGenUi.NeedsModel) return@combine null
+        if (withContext(Dispatchers.IO) { suggestionStore.offerAnswered(p.id) }) null else SynonymOfferUi(needsModel = gen is SynonymGenUi.NeedsModel)
+    }.distinctUntilChanged().hold(null)
+
     // Open a result and walk through the results (S5, V3).
 
     private val currentHit = MutableStateFlow<Pair<Long, Int>?>(null)

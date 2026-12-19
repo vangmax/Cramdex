@@ -101,3 +101,19 @@ data class HitNav(val canPrevious: Boolean = false, val canNext: Boolean = false
 
 /** Ask the viewer to show a page: the viewer applies it once and then tells the ViewModel ([nonce] identifies the request). */
 data class JumpRequest(val pdfId: Long, val page: Int, val nonce: Long)
+
+/** The synonym suggestions of the answer model (part B), as the synonym dialog shows them. */
+sealed interface SynonymGenUi {
+    /** The answer model is not downloaded. */
+    data object NeedsModel : SynonymGenUi
+    /** Nothing made yet; [error] if the last try failed. */
+    data class Idle(val error: String?) : SynonymGenUi
+    /** [done] of [total] groups of terms are asked. */
+    data class Running(val done: Int, val total: Int) : SynonymGenUi
+    /** Suggested lines for the list, waiting for the owner. */
+    data class Ready(val lines: List<String>) : SynonymGenUi
+}
+
+/** The offer after the import to make a synonym list. */
+data class SynonymOfferUi(val needsModel: Boolean)
+

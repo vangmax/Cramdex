@@ -2,6 +2,10 @@ package ch.max.exampdfsearch.ui.main
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,6 +53,10 @@ fun SynonymDialog(
     onImportClick: () -> Unit,
     onExport: (String) -> Unit,
     loadSuggestions: suspend () -> List<AbbreviationSuggestion>,
+    gen: SynonymGenUi,
+    onCreateList: () -> Unit,
+    onStopList: () -> Unit,
+    onClearList: () -> Unit,
     onSave: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -72,7 +80,7 @@ fun SynonymDialog(
             Text("Synonyms", style = AppText.title, color = c.text)
             Text(
                 "Write groups of words that mean the same, one group per line: aliasing = foldover, spectral folding. " +
-                    "A group works in all directions. Only the synonym search uses this list.",
+                    "A group works in all directions. All search engines use this list.",
                 style = AppText.small, color = c.soft,
             )
             val shape = RoundedCornerShape(8.dp)
@@ -85,11 +93,13 @@ fun SynonymDialog(
                     Box { if (text.isEmpty()) Text("aliasing = foldover, spectral folding", style = AppText.body, color = c.soft); inner() }
                 },
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 AppButton("Import file", onImportClick, c.text, border = c.line)
                 AppButton("Export file", { onExport(text) }, c.text, border = c.line)
                 AppButton("Suggest abbreviations", { scope.launch { suggestions = loadSuggestions() } }, c.text, border = c.line)
+                AppButton("Create list from PDFs", onCreateList, c.text, enabled = gen is SynonymGenUi.Idle, border = c.accent)
             }
+            GeneratedList(gen, have = text.lines().map { it.trim() }.toSet(), onStop = onStopList, onClear = onClearList) { lines -> lines.forEach { addLine(it) }; onSave(text) }
             suggestions?.let { list ->
                 if (list.isEmpty()) Text("No new abbreviations found in your PDFs.", style = AppText.small, color = c.soft)
                 else LazyColumn(Modifier.heightIn(max = 180.dp)) {
@@ -104,6 +114,58 @@ fun SynonymDialog(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
                 AppButton("Cancel", onDismiss, c.text, border = c.line, horizontalPadding = 16.dp)
                 AppButton("Save", { onSave(text); onDismiss() }, c.onAccent, fill = c.accent, horizontalPadding = 16.dp)
+            }
+        }
+    }
+}
+
+/**
+ * Part B: the groups the answer model suggests. While it works, the progress and a stop button; then a list with a
+ * check box per group (all chosen at first). "Add selected" puts the chosen groups into the text above (Save keeps them).
+ */
+@Composable
+private fun GeneratedList(gen: SynonymGenUi, have: Set<String>, onStop: () -> Unit, onClear: () -> Unit, onAdd: (List<String>) -> Unit) {
+    val c = Theme.colors
+    when (gen) {
+        SynonymGenUi.NeedsModel -> Text("To create a list from your PDFs, download the answer model in Settings first.", style = AppText.small, color = c.soft)
+        is SynonymGenUi.Idle -> if (gen.error != null) Text(gen.error, style = AppText.small, color = c.text)
+        is SynonymGenUi.Running -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val what = if (gen.total == 0) "Finding the terms of your PDFs…" else "Making suggestions: ${gen.done} of ${gen.total} parts done. You can close this window."
+            Text(what, style = AppText.small, color = c.text, modifier = Modifier.weight(1f))
+            AppButton("Stop", onStop, c.text, border = c.line)
+        }
+        is SynonymGenUi.Ready -> {
+            val lines = gen.lines.filter { it !in have }
+            var unchecked by remember(gen) { mutableStateOf(emptySet<String>()) }
+            if (lines.isEmpty()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("No new synonyms found in your PDFs.", style = AppText.small, color = c.soft, modifier = Modifier.weight(1f))
+                AppButton("Close list", onClear, c.text, border = c.line)
+            } else {
+                Text("Suggested groups: ${lines.size - unchecked.size} of ${lines.size} chosen. Check them before you add them. Added groups are saved at once.", style = AppText.small, color = c.soft)
+                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 220.dp)) {
+                    items(lines, key = { it }) { line ->
+                        val on = line !in unchecked
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(6.dp))
+                                .clickable(role = Role.Checkbox) { unchecked = if (on) unchecked + line else unchecked - line }
+                                .padding(horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Box(
+                                Modifier.size(22.dp).clip(RoundedCornerShape(4.dp)).background(if (on) c.accent else c.panel)
+                                    .border(2.dp, if (on) c.accent else c.soft, RoundedCornerShape(4.dp)),
+                                contentAlignment = Alignment.Center,
+                            ) { if (on) Text("✓", style = AppText.small, color = c.onAccent) }
+                            Text(line, style = AppText.body, color = c.text, modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AppButton("Select all", { unchecked = emptySet() }, c.text, border = c.line)
+                    AppButton("Select none", { unchecked = lines.toSet() }, c.text, border = c.line)
+                    AppButton("Add selected", { onAdd(lines.filter { it !in unchecked }); onClear() }, c.onAccent, fill = c.accent, enabled = unchecked.size < lines.size, border = c.accent)
+                    AppButton("Discard", onClear, c.text, border = c.line)
+                }
             }
         }
     }

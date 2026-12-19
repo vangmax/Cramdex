@@ -72,6 +72,7 @@ The owner chooses one of four engines in the settings, per project. The default 
 - Y1. The owner writes groups of equal words, for example `aliasing = foldover, spectral folding`. A group works in all directions and may contain phrases.
 - Y2. Import and export the list as a text file with one group per line, so it can be written on a PC and reused in other projects.
 - Y3. The app suggests abbreviations found in the PDFs, for example "Fast Fourier Transform (FFT)". They are added only after the owner accepts them.
+- Y4. (2026-12-19) "Create list from PDFs": the answer model suggests groups for the about 150 main terms of the PDFs (abbreviations, firm two-word phrases, other terms; names and everyday words left out), with the German word. English words are kept only if they stand in the PDFs, and full forms only if they fit the letters of the abbreviation. Runs in the background (about 1 minute for 936 pages). The owner picks the groups with check boxes; nothing is added by itself. After an import the app offers it once per project, while the list is empty.
 
 ### Ranking
 The label order is a **bonus**, not a strict sort: a clearly better match from a lower label still wins.

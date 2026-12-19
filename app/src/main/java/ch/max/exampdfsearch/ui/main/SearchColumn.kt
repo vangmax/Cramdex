@@ -2,6 +2,7 @@ package ch.max.exampdfsearch.ui.main
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.platform.LocalDensity
@@ -76,6 +77,9 @@ fun SearchColumn(
     onOpenSource: (AnswerRefUi) -> Unit,
     online: Boolean,
     onWikipedia: () -> Unit,
+    synonymOffer: SynonymOfferUi? = null,
+    onCreateSynonyms: () -> Unit = {},
+    onDismissSynonymOffer: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val c = Theme.colors
@@ -142,6 +146,7 @@ fun SearchColumn(
                 }
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
+            if (synonymOffer != null && state.query.isBlank()) SynonymOfferCard(synonymOffer, onCreateSynonyms, onDismissSynonymOffer)
             Results(state, readingNote, engine, query, selected, showCount = keyboardOpen, answer = answer, onStopAnswer = onStopAnswer, onOpenSource = onOpenSource, onOpen = { focus.clearFocus(); keyboard?.hide(); onOpen(it) }, modifier = Modifier.weight(1f).fillMaxWidth())
             // S7: the line is only there with a connection, and not while the keyboard is open. In flight mode it is gone.
             if (!keyboardOpen && online) {
@@ -157,6 +162,28 @@ fun SearchColumn(
             }
         }
         Box(Modifier.width(1.dp).fillMaxHeight().background(c.line))
+    }
+}
+
+/** Part B: after the import, once per project, the offer to let the answer model make a synonym list. */
+@Composable
+private fun SynonymOfferCard(offer: SynonymOfferUi, onCreate: () -> Unit, onDismiss: () -> Unit) {
+    val c = Theme.colors
+    Column(
+        Modifier.fillMaxWidth().padding(12.dp).clip(RoundedCornerShape(8.dp)).background(c.panel)
+            .border(1.dp, c.accent, RoundedCornerShape(8.dp)).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text("Create a synonym list from your PDFs?", style = AppText.bodyBold, color = c.text)
+        Text(
+            if (offer.needsModel) "This needs the answer model. Download it in Settings first."
+            else "The answer model suggests other words and the German word for the main terms. You choose which ones to keep.",
+            style = AppText.small, color = c.soft,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!offer.needsModel) AppButton("Create list", onCreate, c.onAccent, fill = c.accent, border = c.accent)
+            AppButton("Not now", onDismiss, c.text, border = c.line)
+        }
     }
 }
 
