@@ -1,0 +1,3 @@
+/build
+# PDFium and the OCR language files, downloaded by `./gradlew :desktopApp:fetchNative`.
+/appResources

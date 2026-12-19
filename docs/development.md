@@ -11,13 +11,35 @@
 ## Everyday commands
 
 ```bash
-./gradlew test             # unit tests on the PC (shared/src/jvmTest and app/src/test)
+./gradlew test             # unit tests on the PC (shared, app and desktopApp)
 ./gradlew installDebug     # build and install on the tablet; app data is kept
 ./gradlew lintDebug        # Android lint, report in app/build/reports/lint-results-debug.html
 ```
 
 Run `./gradlew test` before every commit. The unit tests cover display names, folder labels, label inheritance, query
 building, ranking, passages, synonyms, the page check, the answer parser, rotation and viewer math, and colour contrast.
+
+## Desktop version
+
+Needs JDK 22 or newer (Android Studio's JDK 25 works). The Android SDK is not needed for the desktop app.
+
+```bash
+./gradlew :desktopApp:run          # downloads PDFium and the OCR data once (fetchNative), then opens the window
+./gradlew :desktopApp:test         # PDFium and Tesseract tests
+CRAMDEX_HOME=/tmp/cramdex-test ./gradlew :desktopApp:run   # with an empty data folder
+```
+
+`fetchNative` puts PDFium (pdfium-binaries `chromium/8206`, for this system) and `eng`/`deu` tessdata_fast into
+`desktopApp/appResources/` (git-ignored). The packed app gets the same files from there.
+
+Two checks run only when asked, on the PC:
+
+```bash
+# Imports a folder like the app does and searches with engines 1 and 2; prints times.
+CRAMDEX_TEST_PDFS=$PWD/test-pdfs CRAMDEX_CHECK_HOME=/tmp/ui-home ./gradlew :desktopApp:test --tests '*RealImportCheck*'
+# Clicks through the real screens in a 1400 x 880 scene and saves screenshots (no window needed, works on Wayland).
+CRAMDEX_UI_HOME=/tmp/ui-home CRAMDEX_SHOTS=/tmp/shots ./gradlew :desktopApp:test --tests '*DesktopUiCheck*'
+```
 
 ## Tests on the tablet
 
@@ -66,7 +88,9 @@ if P@5, R@20 and MRR do not get worse and the no-answer questions still show alm
 ## Repository layout
 
 ```
-app/                 the Android app (src/main, src/test, src/androidTest, schemas/)
+shared/              code for both platforms: logic, database (schemas/), screens, tests (src/jvmTest)
+app/                 the Android app (src/main, src/test, src/androidTest)
+desktopApp/          the desktop app (Windows, Linux, macOS)
 docs/                architecture, development, measurements, history (the first prompt)
 tools/               PC scripts: search test list generator, handwriting test
 ui/                  design drawings: screenshots and HTML

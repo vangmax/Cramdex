@@ -1,0 +1,114 @@
+// Cramdex for Windows, Linux and macOS: the shared screens and services in a desktop window.
+import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+plugins {
+    alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.compose.multiplatform)
+}
+
+// PDFium is called through Java's Foreign Function API (final since Java 22).
+kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_22) } }
+java { sourceCompatibility = JavaVersion.VERSION_22; targetCompatibility = JavaVersion.VERSION_22 }
+
+/** The platform this build is for: Tesseract's natives and PDFium are per platform. */
+val hostOs: String = System.getProperty("os.name").lowercase()
+val hostArch: String = System.getProperty("os.arch").lowercase()
+val isArm = hostArch == "aarch64" || hostArch == "arm64"
+val javacppPlatform = when {
+    hostOs.startsWith("windows") -> "windows-x86_64"
+    hostOs.startsWith("mac") -> if (isArm) "macosx-arm64" else "macosx-x86_64"
+    else -> if (isArm) "linux-arm64" else "linux-x86_64"
+}
+/** Compose's name for the folder of platform files (appResources/<this>). */
+val composeResourceOs = when {
+    hostOs.startsWith("windows") -> "windows-x64"
+    hostOs.startsWith("mac") -> if (isArm) "macos-arm64" else "macos-x64"
+    else -> if (isArm) "linux-arm64" else "linux-x64"
+}
+/** pdfium-binaries' name for the same platform. */
+val pdfiumPlatform = when (composeResourceOs) {
+    "windows-x64" -> "win-x64"
+    "macos-arm64" -> "mac-arm64"
+    "macos-x64" -> "mac-x64"
+    "linux-arm64" -> "linux-arm64"
+    else -> "linux-x64"
+}
+
+dependencies {
+    implementation(project(":shared"))
+    implementation(compose.desktop.currentOs)
+    implementation(compose.components.resources)
+    implementation(libs.kotlinx.coroutines.swing)
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.sqlite.bundled)
+    implementation(libs.kmp.lifecycle.viewmodel.compose)
+    implementation(libs.kmp.lifecycle.runtime.compose)
+    implementation(libs.litertlm.jvm)
+    implementation(libs.bytedeco.tesseract)
+    implementation(variantOf(libs.bytedeco.tesseract) { classifier(javacppPlatform) })
+    implementation(variantOf(libs.bytedeco.leptonica) { classifier(javacppPlatform) })
+    implementation(variantOf(libs.bytedeco.javacpp) { classifier(javacppPlatform) })
+    testImplementation(libs.junit)
+    testImplementation(compose.desktop.uiTestJUnit4)
+}
+
+/** PDFium build and Tesseract language data (the fast English and German models). */
+val pdfiumRelease = "chromium/8206"
+val appResources = layout.projectDirectory.dir("appResources")
+
+val fetchNative by tasks.registering {
+    description = "Downloads PDFium for this platform and the OCR language files into appResources/."
+    val pdfiumDir = appResources.dir(composeResourceOs)
+    val tessDir = appResources.dir("common/tessdata")
+    outputs.dir(pdfiumDir)
+    outputs.dir(tessDir)
+    doLast {
+        fun download(url: String, target: File) {
+            if (target.isFile && target.length() > 0) return
+            target.parentFile.mkdirs()
+            val part = File(target.path + ".part")
+            uri(url).toURL().openStream().use { input -> part.outputStream().use { input.copyTo(it) } }
+            check(part.renameTo(target)) { "cannot write $target" }
+        }
+        val lib = when {
+            pdfiumPlatform.startsWith("win") -> "bin/pdfium.dll"
+            pdfiumPlatform.startsWith("mac") -> "lib/libpdfium.dylib"
+            else -> "lib/libpdfium.so"
+        }
+        val libFile = pdfiumDir.file(lib.substringAfter('/')).asFile
+        if (!libFile.isFile) {
+            val tgz = layout.buildDirectory.file("tmp/pdfium-$pdfiumPlatform.tgz").get().asFile
+            download("https://github.com/bblanchon/pdfium-binaries/releases/download/$pdfiumRelease/pdfium-$pdfiumPlatform.tgz", tgz)
+            copy {
+                from(tarTree(resources.gzip(tgz))) { include(lib, "LICENSE"); eachFile { path = name } }
+                into(pdfiumDir)
+                includeEmptyDirs = false
+            }
+            pdfiumDir.file("LICENSE").asFile.takeIf { it.exists() }?.renameTo(pdfiumDir.file("PDFIUM-LICENSE").asFile)
+        }
+        for (lang in listOf("eng", "deu")) {
+            download("https://github.com/tesseract-ocr/tessdata_fast/raw/main/$lang.traineddata", tessDir.file("$lang.traineddata").asFile)
+        }
+    }
+}
+
+compose.desktop {
+    application {
+        mainClass = "ch.max.exampdfsearch.desktop.MainKt"
+        jvmArgs += listOf("--enable-native-access=ALL-UNNAMED", "-Xmx6g")
+        nativeDistributions {
+            appResourcesRootDir.set(appResources)
+            targetFormats(TargetFormat.Msi, TargetFormat.Deb, TargetFormat.Dmg)
+            packageName = "Cramdex"
+            packageVersion = rootProject.extra.properties["appVersion"]?.toString() ?: "1.0.0"
+            modules("java.sql", "jdk.unsupported", "java.net.http")
+        }
+    }
+}
+
+tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(fetchNative) }
+
+// The tests find PDFium and the OCR data in appResources/.
+tasks.test { workingDir = projectDir; jvmArgs("--enable-native-access=ALL-UNNAMED"); dependsOn(fetchNative) }

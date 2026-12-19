@@ -1,0 +1,39 @@
+package ch.max.exampdfsearch.desktop
+
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowPosition
+import androidx.compose.ui.window.application
+import androidx.compose.ui.window.rememberWindowState
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
+import ch.max.exampdfsearch.AppContainer
+import ch.max.exampdfsearch.AppLog
+import ch.max.exampdfsearch.ui.main.MainScreen
+import ch.max.exampdfsearch.ui.main.MainViewModel
+import java.awt.Dimension
+
+/** Cramdex on Windows, Linux and macOS. The screens and services are the same as on the tablet. */
+fun main() {
+    AppLog.sink = ConsoleLogSink
+    val container = AppContainer(DesktopPlatform())
+    container.start()
+    application {
+        val state = rememberWindowState(size = DpSize(1400.dp, 880.dp), position = WindowPosition.PlatformDefault)
+        Window(onCloseRequest = ::exitApplication, state = state, title = "Cramdex") {
+            // Below this size the tablet layout does not fit (step 5 makes it resizable below that).
+            DisposableEffect(Unit) { window.minimumSize = Dimension(1100, 700); onDispose {} }
+            val vm = remember { MainViewModel(container) }
+            val ui = remember { DesktopPlatformUi { window } }
+            MainScreen(vm, ui)
+        }
+    }
+}
+
+/** Log lines go to the terminal, in the same form as logcat's tags. */
+object ConsoleLogSink : AppLog.Sink {
+    override fun log(level: Char, tag: String, message: String) {
+        System.err.println("$level/$tag: $message")
+    }
+}

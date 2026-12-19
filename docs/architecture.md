@@ -7,38 +7,56 @@ installed app and its data stay in place). A desktop version (Windows, Linux, ma
 
 | Module | What is in it |
 |---|---|
-| `shared/` | Kotlin Multiplatform library with two targets, `android` and `jvm` (desktop). Holds everything with no Android types: query building, ranking, passages, the FTS5 index (`IndexStore`, `androidx.sqlite`, which also runs on the desktop), the model code (`LiteRtEmbedder`, `AnswerService`), page check, picture text rules, display names, ZIP import, model download, viewer math, and `AppLog`. |
-| `app/` | The Android app: Room database, import with the system picker and WorkManager, PDFium and ML Kit wrappers, the indexer, and all screens. |
+| `shared/` | Kotlin Multiplatform library with two targets, `android` and `jvm` (desktop). Holds almost everything: the Room database (driver mode), import, the indexer, search and ranking, the FTS5 index, the model code, the background job bodies (`AppContainer`), and all Compose screens with `MainViewModel`. Compose Multiplatform 1.13; the app font is a Compose resource. |
+| `app/` | The Android app: `AndroidPlatform` (PDFium wrapper, ML Kit OCR, the system file picker through content URIs, SharedPreferences), `AndroidJobs` (WorkManager workers that call the shared job bodies), `AndroidPlatformUi`, `MainActivity`. |
+| `desktopApp/` | Cramdex for Windows, Linux and macOS: `DesktopPlatform` (PDFium through Java's Foreign Function API, Tesseract OCR, plain file paths, a properties file), `DesktopJobs` (coroutines), `DesktopPlatformUi` (system file dialogs), and the window (`Main.kt`). |
 | `tools/desktop-spike/` | The desktop check from plan step 1 (not part of the build). |
 
 Both targets are JVMs, so `shared/src/commonMain` may use JDK classes (`java.io.File`, `java.util.zip`, ...).
 LiteRT-LM has the same Kotlin API on Android (`litertlm-android`) and on the desktop (`litertlm-jvm`): the shared code
 is compiled against the desktop artifact (`compileOnly`) and each target runs with its own one. The shared code logs
-through `AppLog`. Android sends it to logcat with the same tags as before (`AndroidLogSink`, set in `ExamPdfApp`).
-The packages below are split across the two modules, with the same package names in both.
+through `AppLog`. Android sends it to logcat with the same tags as before (`AndroidLogSink`); the desktop prints it.
+
+### What each platform gives (`shared/.../platform/Platform.kt`)
+
+| Interface | Android | Desktop |
+|---|---|---|
+| `Platform` | private app storage, `AppDatabase.create` with `AndroidSQLiteDriver` | data folder (below), `BundledSQLiteDriver` |
+| `PdfEngine` | `PdfiumEngine` (io.legere:pdfiumandroid) | `PdfiumDesktopEngine` (pdfium-binaries through FFM; one lock for all documents) |
+| `OcrEngine` | ML Kit, Latin script | Tesseract 5 (bytedeco), English and German "fast" data; confidence divided by 100 |
+| `SourceAccess` | content URIs, persistable read permission until copied | file paths |
+| `KeyValueStore` | SharedPreferences `settings` | `settings.properties` |
+| `Jobs` | WorkManager, same job names and worker classes as before | coroutines, one job per name; what is left runs again at the next start |
+| `PlatformUi` | activity result launchers, network callback, back gesture | `FileDialog` / `JFileChooser`, browser; always "online" |
+
+Page pictures are Compose `ImageBitmap`s on both platforms (`toPng()` and `release()` are `expect` functions).
+The worker classes on Android keep their old names, because WorkManager stores them with saved jobs.
 
 ## Packages
 
 | Package | What is in it |
 |---|---|
-| (root) | `ExamPdfApp` (creates and holds all services, lazily), `MainActivity`, `AppSettings` (light/dark), `quietly` helper |
+| (root) | `AppContainer` (creates and holds all services, lazily, and the job bodies), `AppSettings` (light/dark), `quietly` helper; on Android `ExamPdfApp` and `MainActivity` |
 | `data` | Room database: projects, labels, folders, PDFs, tabs, bookmarks, app state; migrations 1 to 5; repositories |
 | `domain` | `LabelResolver`: the label a PDF really has (its own, else its folder's) |
-| `importer` | System file picker, folder and ZIP scanning, display names (`DisplayNameMaker`), folder labels, copy and hash in the background (`ImportWorker`) |
-| `pdf` | `PdfEngine` interface and `PdfiumEngine` (page drawing, text with a box per character), page rotation math, open sessions with a bitmap cache |
-| `ocr` | `OcrEngine` and the ML Kit version, for pages with almost no text |
+| `importer` | Folder and ZIP scanning, display names (`DisplayNameMaker`), folder labels, copy and hash in the background (`ImportProcessor`) |
+| `pdf` | `PdfEngine` interface (page drawing, text with a box per character), page rotation math, open sessions with a picture cache |
+| `ocr` | `OcrEngine`, for pages with almost no text (ML Kit on Android, Tesseract on the desktop) |
 | `search` | The FTS5 index per project (`IndexStore`), reading PDFs into it (`IndexProcessor`), query building, typo help, synonyms, passages, ranking, `RankingConfig` |
-| `meaning` | Model download (`ModelManager`, `ModelDownloader`), `Embedder` (EmbeddingGemma through LiteRT-LM), passage vectors, `MeaningWorker` |
-| `answer` | Gemma 4 E2B: written answers (`AnswerService`), page check (`PageCheck`, `CheckedSearch`), reading page pictures (`PictureReader`), synonym suggestions (`SynonymWorker`) |
-| `ui` | Compose screens: `main` (search column, viewer pane, menu, dialogs, `MainViewModel`), `files` (Add or label PDFs), `settings`, `viewer`, `components`, `theme` |
+| `meaning` | Model download (`ModelManager`, `ModelDownloader`), `Embedder` (EmbeddingGemma through LiteRT-LM), passage vectors |
+| `answer` | Gemma 4 E2B: written answers (`AnswerService`), page check (`PageCheck`, `CheckedSearch`), reading page pictures (`PictureReader`), synonym suggestions (`SynonymSuggestionStore`) |
+| `platform` | The interfaces each platform fills in (table above) |
+| `ui` | Compose screens (shared): `main` (search column, viewer pane, menu, dialogs, `MainViewModel`), `files` (Add or label PDFs), `settings`, `viewer`, `components`, `theme` |
 
 Most rules are kept in pure Kotlin objects with no Android types (for example `DisplayNameMaker`, `QueryBuilder`,
 `Ranker`, `PassageSearch`, `PageCheck`, `AnswerParser`, `SynonymGenerator`, `ViewerMath`), so most unit tests are in
-`shared/src/jvmTest` and run on the PC. The few that need Android or Compose types are in `app/src/test`.
+`shared/src/jvmTest` and run on the PC. `desktopApp/src/test` tests PDFium and Tesseract on the PC.
 
-## Data on the tablet
+## Data on the tablet and the PC
 
-Everything is in the app's private storage (`filesDir`):
+Everything is in the app's private storage (`filesDir`) on the tablet. On the PC the same layout is in
+`~/.local/share/Cramdex` (Linux), `%LOCALAPPDATA%\Cramdex` (Windows) or `~/Library/Application Support/Cramdex`
+(macOS); `CRAMDEX_HOME` sets another folder.
 
 ```
 app database (Room)            projects, labels, folders, PDFs, tabs, bookmarks
@@ -56,7 +74,7 @@ and Android's own SQLite has no FTS5. Because it is a separate file, changing it
 
 ## Import and reading
 
-1. **Pick:** `ImportController` takes what the system picker returns. `SourceScanner` walks folders, `ZipImport` unpacks ZIP files.
+1. **Pick:** `ImportController` takes what the system picker returns. `SourceAccess.scanTree` walks folders, `ZipImport` unpacks ZIP files.
 2. **Queue:** `ImportRepository` writes one "queued" row per PDF at once, with folder, display name and label, so the names show right away.
 3. **Copy:** `ImportWorker` (WorkManager, so it survives a restart) copies each PDF while computing its SHA-256,
    skips duplicates, and checks with `PdfProbe` that it opens (damaged and password-protected files get a message).

@@ -45,6 +45,8 @@ export JAVA_HOME=/path/to/android-studio/jbr   # the JDK that comes with Android
 
 Or open the folder in Android Studio and press Run. More details are in [docs/development.md](docs/development.md).
 
+**Desktop version (in progress):** Linux and Windows, with JDK 22 or newer: `./gradlew :desktopApp:run`.
+
 ## First use
 
 1. Open the menu (top left), create a project and choose **Add or label PDFs**.

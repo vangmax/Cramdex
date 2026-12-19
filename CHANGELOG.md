@@ -14,6 +14,10 @@
 - Step 2: new `shared/` module (Kotlin Multiplatform, targets Android and desktop JVM) with all code that has no
   Android types, including the search index and the model code, and its 193 unit tests. The Android app depends on it
   and works as before.
+- Step 3: the database (Room in driver mode), import, the indexer, the background job bodies and all screens moved to
+  `shared/`, behind small platform interfaces. Android keeps its WorkManager job names, so nothing changes on the
+  tablet. New `desktopApp/` module: the same app in a desktop window on Linux and Windows, with PDFium, Tesseract OCR,
+  system file dialogs and engines 1 and 2. On a Linux PC, 53 PDFs (936 pages, 192 read by OCR) are ready in 87 s.
 
 ## 0.1 (development builds, December 2026)
 
