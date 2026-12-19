@@ -45,10 +45,10 @@ import ch.max.exampdfsearch.ui.theme.Theme
 private data class EngineCard(val number: Int, val title: String, val text: String, val engine: SearchEngine?)
 
 private val EngineCards = listOf(
-    EngineCard(1, SearchEngine.NORMAL_SEARCH.title, "Finds your words while you type, also in scanned pages and with your synonym list.", SearchEngine.NORMAL_SEARCH),
-    EngineCard(2, SearchEngine.RAG_PLAIN.title, "Finds the places where your words stand close together, also in page pictures. Needs no download.", SearchEngine.RAG_PLAIN),
-    EngineCard(3, SearchEngine.RAG_CHECKED.title, "Also finds pages with the same meaning, and checks which pages fit your question. Needs both models.", SearchEngine.RAG_CHECKED),
-    EngineCard(4, SearchEngine.ANSWER_SEARCH.title, "Like engine 3, and writes a short answer with links to the pages. Slower.", SearchEngine.ANSWER_SEARCH),
+    EngineCard(1, SearchEngine.NORMAL_SEARCH.title, "Finds your words while you type, with your synonym list.", SearchEngine.NORMAL_SEARCH),
+    EngineCard(2, SearchEngine.RAG_PLAIN.title, "A RAG search without a model.", SearchEngine.RAG_PLAIN),
+    EngineCard(3, SearchEngine.RAG_CHECKED.title, "A RAG search with models that make the search better.", SearchEngine.RAG_CHECKED),
+    EngineCard(4, SearchEngine.ANSWER_SEARCH.title, "Like engine 3, with a written answer.", SearchEngine.ANSWER_SEARCH),
 )
 
 /** Settings (screenshot 5): engine and label order belong to the project, appearance to the whole app. */
@@ -98,18 +98,19 @@ fun SettingsScreen(
                     Text(card.title, style = AppText.bodyBold, color = c.text)
                     Text(card.text, style = AppText.small, color = c.soft)
                     if (card.engine == null) Text("Comes in a later version", style = AppText.note, color = c.soft)
-                    if (card.engine == SearchEngine.RAG_CHECKED) {
-                        Text("Meaning model", style = AppText.note, color = c.soft)
-                        ModelPart(modelState, prepare, onDownloadModel, onPauseDownload, onDeleteModel)
-                        Text("Answer model", style = AppText.note, color = c.soft)
-                        ModelPart(
-                            answerModelState, pictures, onDownloadAnswerModel, onPauseAnswerDownload, onDeleteAnswerModel, deleteNote = "Engines 1 and 2 keep working.",
-                            prepareLabel = "Reading page pictures", readyText = "All page pictures are read.",
-                        )
-                    }
-                    if (card.engine == SearchEngine.ANSWER_SEARCH) Text("Uses the same two models as engine 3.", style = AppText.note, color = c.soft)
+                    if (card.engine?.usesModels == true && modelMissing) Text("Download both models below first.", style = AppText.note, color = c.soft)
                 }
             }
+            // The two models of engines 3 and 4, below the engines (owner's wish 2026-12-19).
+            Box(Modifier.height(8.dp))
+            Heading("Models for engines 3 and 4")
+            Text("Meaning model", style = AppText.bodyBold, color = c.text)
+            ModelPart(modelState, prepare, onDownloadModel, onPauseDownload, onDeleteModel)
+            Text("Answer model", style = AppText.bodyBold, color = c.text)
+            ModelPart(
+                answerModelState, pictures, onDownloadAnswerModel, onPauseAnswerDownload, onDeleteAnswerModel,
+                prepareLabel = "Reading page pictures", readyText = "All page pictures are read.",
+            )
             Box(Modifier.height(8.dp))
             Heading("Synonym list")
             val lines = synonymText.lines().filter { it.isNotBlank() }
@@ -155,7 +156,7 @@ fun SettingsScreen(
     }
 }
 
-/** The model of engine 3 inside its card (M1, M3): download with progress, pause, delete, and the preparing of the pages. */
+/** One model below the engine cards (M1, M3): download with progress, pause, delete, and the preparing of the pages. */
 @Composable
 private fun ModelPart(
     model: ModelState, prepare: PrepareProgress?, onDownload: () -> Unit, onPause: () -> Unit, onDelete: () -> Unit,

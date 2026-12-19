@@ -110,7 +110,8 @@ class SearchEvalCheck {
             log(summary)
             File(outDir, "search_eval_e$engine.json").writeText(JSONObject().put("summary", summary).put("rows", rows).toString(1))
         }
-        service.release()
+        // Answer model first: closing it after the meaning model crashed the GPU driver (SIGSEGV in cb_release_context).
         answers.release()
+        service.release()
     }
 }

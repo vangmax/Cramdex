@@ -94,8 +94,9 @@ class ExamPdfApp : Application() {
     /** Deletes the meaning model and everything made with it. Engines 1 and 2 are not touched; projects on 3 or 4 go to 2 (acceptance test 10). */
     suspend fun deleteModel() {
         modelManager.delete()
-        meaningService.release()
+        // Answer model first: closing it after the meaning model crashed the GPU driver (2026-12-19).
         answerService.release()
+        meaningService.release()
         database.projects().ids().forEach { indexStores.get(it).clearVectors(); meaningProgress.forget(it) }
         database.projects().resetEnginesFrom(3)
     }
