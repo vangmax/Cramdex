@@ -1,5 +1,6 @@
 package ch.max.exampdfsearch.data
 
+import ch.max.exampdfsearch.data.inMemory
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -28,7 +29,7 @@ class LabelRepositoryTest {
 
     @Before fun setUp() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
+        db = AppDatabase.inMemory(context)
         projects = ProjectRepository(db, File(context.cacheDir, "label-test"))
         labels = LabelRepository(db)
         projectId = projects.createProject("P")

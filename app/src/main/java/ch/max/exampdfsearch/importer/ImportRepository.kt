@@ -1,6 +1,6 @@
 package ch.max.exampdfsearch.importer
 
-import androidx.room.withTransaction
+import ch.max.exampdfsearch.data.transaction
 import ch.max.exampdfsearch.data.AppDatabase
 import ch.max.exampdfsearch.data.FolderEntity
 import ch.max.exampdfsearch.data.PdfFileEntity
@@ -21,7 +21,7 @@ class ImportRepository(
      * matches one. PDFs lying directly in the picked folder go into a folder with its name, which then also holds the
      * subfolders. Returns the number of queued PDFs.
      */
-    suspend fun enqueueTree(projectId: Long, tree: ScannedDir): Int = db.withTransaction {
+    suspend fun enqueueTree(projectId: Long, tree: ScannedDir): Int = db.transaction {
         val labels = labelNames(projectId)
         val rootFolder = if (tree.files.isNotEmpty()) folderFor(projectId, null, tree.name, labels) else null
         var count = rootFolder?.let { addFiles(projectId, it, tree.files) } ?: 0
@@ -37,7 +37,7 @@ class ImportRepository(
     }
 
     /** Single files go into [folderId], or into the folder [LOOSE_FILES_FOLDER] if no folder is chosen. */
-    suspend fun enqueueFiles(projectId: Long, folderId: Long?, files: List<ScannedFile>): Int = db.withTransaction {
+    suspend fun enqueueFiles(projectId: Long, folderId: Long?, files: List<ScannedFile>): Int = db.transaction {
         val target = folderId ?: folderFor(projectId, null, LOOSE_FILES_FOLDER, labelNames(projectId))
         addFiles(projectId, target, files)
     }

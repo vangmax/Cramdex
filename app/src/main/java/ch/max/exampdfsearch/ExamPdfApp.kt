@@ -1,5 +1,6 @@
 package ch.max.exampdfsearch
 
+import ch.max.exampdfsearch.data.create
 import android.app.Application
 import ch.max.exampdfsearch.data.AppDatabase
 import ch.max.exampdfsearch.data.BookmarkRepository

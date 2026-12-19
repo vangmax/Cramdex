@@ -1,6 +1,5 @@
 package ch.max.exampdfsearch.data
 
-import androidx.room.withTransaction
 import ch.max.exampdfsearch.ui.theme.DefaultLabels
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -20,7 +19,7 @@ class ProjectRepository(
     fun observePdfs(projectId: Long): Flow<List<PdfFileEntity>> = db.pdfs().observe(projectId)
 
     /** Creates the project with the 5 default labels (L1) and opens it. */
-    suspend fun createProject(name: String, now: Long = System.currentTimeMillis()): Long = db.withTransaction {
+    suspend fun createProject(name: String, now: Long = System.currentTimeMillis()): Long = db.transaction {
         val id = db.projects().insert(ProjectEntity(name = name.trim(), createdAt = now))
         db.labels().insertAll(DefaultLabels.all.mapIndexed { i, (label, palette) -> newLabel(id, label, i, palette) })
         db.appState().set(AppStateEntity(lastProjectId = id))

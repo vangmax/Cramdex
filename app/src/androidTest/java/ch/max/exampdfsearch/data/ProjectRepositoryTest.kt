@@ -1,5 +1,7 @@
 package ch.max.exampdfsearch.data
 
+import ch.max.exampdfsearch.data.inMemory
+import androidx.room.useWriterConnection
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -24,7 +26,7 @@ class ProjectRepositoryTest {
 
     @Before fun setUp() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
+        db = AppDatabase.inMemory(context)
         dir = File(context.cacheDir, "repo-test").apply { deleteRecursively(); mkdirs() }
         repo = ProjectRepository(db, dir)
     }
@@ -86,7 +88,7 @@ class ProjectRepositoryTest {
         val id = repo.createProject("P")
         val label = repo.observeLabels(id).first().first()
         val folder = db.folders().insert(FolderEntity(projectId = id, parentId = null, name = "F", labelId = label.id))
-        db.openHelper.writableDatabase.execSQL("DELETE FROM labels WHERE id = ${label.id}")
+        db.useWriterConnection { c -> c.usePrepared("DELETE FROM labels WHERE id = ${label.id}") { it.step() } }
         assertEquals(null, repo.observeFolders(id).first().single { it.id == folder }.labelId)
     }
 }

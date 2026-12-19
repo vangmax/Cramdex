@@ -1,5 +1,6 @@
 package ch.max.exampdfsearch.importer
 
+import ch.max.exampdfsearch.data.inMemory
 import android.content.Context
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
@@ -36,7 +37,7 @@ class ImportTest {
 
     @Before fun setUp() = runBlocking {
         context = ApplicationProvider.getApplicationContext()
-        db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
+        db = AppDatabase.inMemory(context)
         root = File(context.cacheDir, "import-test").apply { deleteRecursively(); mkdirs() }
         projects = ProjectRepository(db, File(root, "app"))
         imports = ImportRepository(db, File(root, "app"))

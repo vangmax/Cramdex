@@ -3,13 +3,24 @@
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.android.kmp.library)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.compose.multiplatform)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.androidx.room)
 }
+
+room {
+    schemaDirectory("$projectDir/schemas")
+}
+
 
 kotlin {
     android {
         namespace = "ch.max.exampdfsearch.shared"
         compileSdk = 37
         minSdk = 33
+        // Compose resources (the app font) must be packed into the app.
+        androidResources { enable = true }
         // The same bytecode level as the app module, so the app can inline shared functions.
         compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11) }
     }
@@ -21,12 +32,19 @@ kotlin {
         commonMain.dependencies {
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.androidx.sqlite.bundled)
+            implementation(libs.androidx.room.runtime)
+            implementation(compose.runtime)
+            implementation(compose.foundation)
+            implementation(compose.material3)
+            implementation(compose.ui)
+            implementation(compose.components.resources)
             // LiteRT-LM has the same Kotlin API on Android and on the desktop, but two artifacts. The shared code is
             // compiled against the desktop one; each target then runs with its own.
             compileOnly(libs.litertlm.jvm)
         }
         androidMain.dependencies {
             implementation(libs.litertlm.android)
+            implementation(libs.androidx.sqlite.framework)
         }
         jvmMain.dependencies {
             implementation(libs.litertlm.jvm)
@@ -34,9 +52,21 @@ kotlin {
         jvmTest.dependencies {
             implementation(libs.junit)
             implementation(libs.kotlinx.coroutines.test)
+            implementation(libs.androidx.room.testing)
         }
     }
 }
 
+// Room writes its code for each platform (after the targets exist).
+dependencies {
+    add("kspAndroid", libs.androidx.room.compiler)
+    add("kspJvm", libs.androidx.room.compiler)
+}
+
 // `./gradlew test` runs the shared tests too (the multiplatform plugin only has jvmTest and allTests).
 tasks.register("test") { dependsOn("jvmTest") }
+
+compose.resources {
+    packageOfResClass = "ch.max.exampdfsearch.resources"
+    publicResClass = true
+}

@@ -1,5 +1,6 @@
 package ch.max.exampdfsearch.data
 
+import ch.max.exampdfsearch.data.inMemory
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -23,7 +24,7 @@ class TabRepositoryTest {
 
     @Before fun setUp() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
+        db = AppDatabase.inMemory(context)
         projectId = ProjectRepository(db, File(context.cacheDir, "tab-test")).createProject("P")
         tabs = TabRepository(db)
         val folder = db.folders().insert(FolderEntity(projectId = projectId, parentId = null, name = "F", labelId = null))

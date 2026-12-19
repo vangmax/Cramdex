@@ -1,5 +1,6 @@
 package ch.max.exampdfsearch.search
 
+import ch.max.exampdfsearch.data.inMemory
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -168,7 +169,7 @@ class IndexProcessorTest {
     @Before fun setUp() = runBlocking {
         context = ApplicationProvider.getApplicationContext()
         root = File(context.cacheDir, "processor-test").apply { deleteRecursively(); mkdirs() }
-        db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
+        db = AppDatabase.inMemory(context)
         stores = IndexStores(root)
         projectId = ProjectRepository(db, root).createProject("P")
         folderId = db.folders().insert(FolderEntity(projectId = projectId, parentId = null, name = "F", labelId = null))

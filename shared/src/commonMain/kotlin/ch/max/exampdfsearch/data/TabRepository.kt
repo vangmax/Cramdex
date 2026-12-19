@@ -1,6 +1,5 @@
 package ch.max.exampdfsearch.data
 
-import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
 
 /** Open tabs of a project (V2): one tab per PDF, each with its page and zoom, and one active tab. */
@@ -13,7 +12,7 @@ class TabRepository(private val db: AppDatabase) {
      * Opens the PDF: switches to its tab if it is open already, else adds a tab at the end. Either way the tab becomes
      * active. [page] (0-based) is where to jump, e.g. for a search hit; null keeps the remembered page.
      */
-    suspend fun open(projectId: Long, pdfId: Long, page: Int? = null): Long = db.withTransaction {
+    suspend fun open(projectId: Long, pdfId: Long, page: Int? = null): Long = db.transaction {
         val existing = db.tabs().getByPdf(pdfId)
         val id = if (existing != null) {
             if (page != null) db.tabs().setPage(existing.id, page)
@@ -28,8 +27,8 @@ class TabRepository(private val db: AppDatabase) {
     suspend fun select(projectId: Long, tabId: Long) = db.tabs().setActive(projectId, tabId)
 
     /** Closing the active tab activates the tab on its left, or the first one. */
-    suspend fun close(tabId: Long) = db.withTransaction {
-        val tab = db.tabs().get(tabId) ?: return@withTransaction
+    suspend fun close(tabId: Long) = db.transaction {
+        val tab = db.tabs().get(tabId) ?: return@transaction
         val before = db.tabs().getAll(tab.projectId)
         db.tabs().delete(tabId)
         if (tab.active) {

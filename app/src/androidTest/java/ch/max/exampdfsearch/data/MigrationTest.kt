@@ -1,21 +1,38 @@
 package ch.max.exampdfsearch.data
 
 import androidx.room.testing.MigrationTestHelper
+import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.SQLiteStatement
+import androidx.sqlite.driver.AndroidSQLiteDriver
+import androidx.sqlite.execSQL
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class MigrationTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val dbFile = File(instrumentation.targetContext.cacheDir, "migration-test.db").also { it.delete() }
+
+    /** Driver mode with Android's own SQLite, as the app runs since the desktop step 3. */
     @get:Rule
-    val helper = MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), AppDatabase::class.java)
+    val helper = MigrationTestHelper(instrumentation, dbFile, AndroidSQLiteDriver(), AppDatabase::class)
+
+    /** Runs [sql] and gives each row to [row]. */
+    private fun SQLiteConnection.rows(sql: String, row: (SQLiteStatement) -> Unit) = prepare(sql).use { while (it.step()) row(it) }
+    private fun SQLiteConnection.single(sql: String, check: (SQLiteStatement) -> Unit) {
+        var n = 0
+        rows(sql) { n++; check(it) }
+        assertEquals(1, n)
+    }
+    private fun SQLiteConnection.count(sql: String): Int { var c = -1; single(sql) { c = it.getInt(0) }; return c }
 
     @Test fun migrate1To2KeepsPdfsAndOpenTabs() {
-        helper.createDatabase("migration-test", 1).apply {
+        helper.createDatabase(1).apply {
             execSQL("INSERT INTO projects (id, name, createdAt) VALUES (1, 'P', 0)")
             execSQL("INSERT INTO folders (id, projectId, parentId, name, labelId) VALUES (1, 1, NULL, 'Slides', NULL)")
             execSQL(
@@ -25,21 +42,18 @@ class MigrationTest {
             execSQL("INSERT INTO open_tabs (id, projectId, pdfId, position, page, zoom, active) VALUES (1, 1, 7, 0, 13, 1.5, 1)")
             close()
         }
-        val db = helper.runMigrationsAndValidate("migration-test", 2, true, MIGRATION_1_2)
-        db.query("SELECT displayName, sha256, sourceUri, pageCount, status FROM pdf_files WHERE id = 7").use {
-            it.moveToFirst()
-            assertEquals("03 Sampling", it.getString(0))
-            assertEquals("abc", it.getString(1))
+        val db = helper.runMigrationsAndValidate(2, listOf(MIGRATION_1_2))
+        db.single("SELECT displayName, sha256, sourceUri, pageCount, status FROM pdf_files WHERE id = 7") {
+            assertEquals("03 Sampling", it.getText(0))
+            assertEquals("abc", it.getText(1))
             assertEquals(true, it.isNull(2))
             assertEquals(48, it.getInt(3))
-            assertEquals("READY", it.getString(4))
+            assertEquals("READY", it.getText(4))
         }
-        db.query("SELECT pdfId, page, zoom, active FROM open_tabs").use {
-            assertEquals(1, it.count)
-            it.moveToFirst()
+        db.single("SELECT pdfId, page, zoom, active FROM open_tabs") {
             assertEquals(7L, it.getLong(0))
             assertEquals(13, it.getInt(1))
-            assertEquals(1.5f, it.getFloat(2), 0.001f)
+            assertEquals(1.5, it.getDouble(2), 0.001)
             assertEquals(1, it.getInt(3))
         }
         // New rule: several PDFs without hash (queued) are allowed.
@@ -48,7 +62,7 @@ class MigrationTest {
     }
 
     @Test fun migrate2To3AddsReadingProgressWithZeroes() {
-        helper.createDatabase("migration-test-3", 2).apply {
+        helper.createDatabase(2).apply {
             execSQL("INSERT INTO projects (id, name, createdAt) VALUES (1, 'P', 0)")
             execSQL("INSERT INTO folders (id, projectId, parentId, name, labelId) VALUES (1, 1, NULL, 'Slides', NULL)")
             execSQL(
@@ -57,16 +71,15 @@ class MigrationTest {
             )
             close()
         }
-        val db = helper.runMigrationsAndValidate("migration-test-3", 3, true, MIGRATION_2_3)
-        db.query("SELECT indexedPages, indexDone FROM pdf_files WHERE id = 7").use {
-            it.moveToFirst()
+        val db = helper.runMigrationsAndValidate(3, listOf(MIGRATION_2_3))
+        db.single("SELECT indexedPages, indexDone FROM pdf_files WHERE id = 7") {
             assertEquals(0, it.getInt(0))
             assertEquals(0, it.getInt(1))
         }
     }
 
     @Test fun migrate3To4AddsEngineBookmarksAndTexFlag() {
-        helper.createDatabase("migration-test-4", 3).apply {
+        helper.createDatabase(3).apply {
             execSQL("INSERT INTO projects (id, name, createdAt) VALUES (1, 'P', 0)")
             execSQL("INSERT INTO folders (id, projectId, parentId, name, labelId) VALUES (1, 1, NULL, 'Slides', NULL)")
             execSQL(
@@ -75,23 +88,22 @@ class MigrationTest {
             )
             close()
         }
-        val db = helper.runMigrationsAndValidate("migration-test-4", 4, true, MIGRATION_3_4)
-        db.query("SELECT engine FROM projects WHERE id = 1").use { it.moveToFirst(); assertEquals(2, it.getInt(0)) }
-        db.query("SELECT hasTex, indexDone, pageCount FROM pdf_files WHERE id = 7").use {
-            it.moveToFirst()
+        val db = helper.runMigrationsAndValidate(4, listOf(MIGRATION_3_4))
+        assertEquals(2, db.count("SELECT engine FROM projects WHERE id = 1"))
+        db.single("SELECT hasTex, indexDone, pageCount FROM pdf_files WHERE id = 7") {
             assertEquals(0, it.getInt(0))
             assertEquals(1, it.getInt(1))
             assertEquals(48, it.getInt(2))
         }
         db.execSQL("INSERT INTO bookmarks (projectId, pdfId, page, createdAt) VALUES (1, 7, 3, 0)")
-        db.query("SELECT COUNT(*) FROM bookmarks").use { it.moveToFirst(); assertEquals(1, it.getInt(0)) }
+        assertEquals(1, db.count("SELECT COUNT(*) FROM bookmarks"))
         // One bookmark per page: the unique index must exist after the migration.
         val duplicate = runCatching { db.execSQL("INSERT INTO bookmarks (projectId, pdfId, page, createdAt) VALUES (1, 7, 3, 1)") }
         assertEquals(true, duplicate.isFailure)
     }
 
     @Test fun migrate4To5MapsOldEnginesAndKeepsChildRows() {
-        helper.createDatabase("migration-test-5", 4).apply {
+        helper.createDatabase(4).apply {
             for ((id, engine) in listOf(1 to 1, 2 to 2, 3 to 3, 4 to 4)) execSQL("INSERT INTO projects (id, name, createdAt, engine) VALUES ($id, 'P$id', 0, $engine)")
             execSQL("INSERT INTO folders (id, projectId, parentId, name, labelId) VALUES (1, 3, NULL, 'Slides', NULL)")
             execSQL(
@@ -101,14 +113,12 @@ class MigrationTest {
             execSQL("INSERT INTO bookmarks (projectId, pdfId, page, createdAt) VALUES (3, 7, 2, 0)")
             close()
         }
-        val db = helper.runMigrationsAndValidate("migration-test-5", 5, true, MIGRATION_4_5)
-        db.query("SELECT id, engine FROM projects ORDER BY id").use {
-            val engines = buildList { while (it.moveToNext()) add(it.getInt(1)) }
-            assertEquals(listOf(1, 1, 3, 4), engines)  // old 1 and 2 are the new engine 1
-        }
-        db.query("SELECT COUNT(*) FROM pdf_files").use { it.moveToFirst(); assertEquals(1, it.getInt(0)) }
-        db.query("SELECT COUNT(*) FROM bookmarks").use { it.moveToFirst(); assertEquals(1, it.getInt(0)) }
+        val db = helper.runMigrationsAndValidate(5, listOf(MIGRATION_4_5))
+        val engines = buildList { db.rows("SELECT id, engine FROM projects ORDER BY id") { add(it.getInt(1)) } }
+        assertEquals(listOf(1, 1, 3, 4), engines)  // old 1 and 2 are the new engine 1
+        assertEquals(1, db.count("SELECT COUNT(*) FROM pdf_files"))
+        assertEquals(1, db.count("SELECT COUNT(*) FROM bookmarks"))
         db.execSQL("INSERT INTO projects (name, createdAt) VALUES ('New', 0)")
-        db.query("SELECT id, engine FROM projects WHERE name = 'New'").use { it.moveToFirst(); assertEquals(5, it.getInt(0)); assertEquals(1, it.getInt(1)) }
+        db.single("SELECT id, engine FROM projects WHERE name = 'New'") { assertEquals(5, it.getInt(0)); assertEquals(1, it.getInt(1)) }
     }
 }

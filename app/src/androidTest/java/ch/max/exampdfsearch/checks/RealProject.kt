@@ -1,5 +1,7 @@
 package ch.max.exampdfsearch.checks
 
+import ch.max.exampdfsearch.data.create
+import androidx.room.useReaderConnection
 import ch.max.exampdfsearch.meaning.*
 
 import android.content.Context
@@ -27,12 +29,16 @@ class RealProject(ctx: Context, val projectId: Long = 1) {
 
     init {
         val db = AppDatabase.create(ctx)
-        db.openHelper.readableDatabase.query(
-            "SELECT p.id, p.originalName, l.position FROM pdf_files p LEFT JOIN labels l ON l.id = p.labelId WHERE p.projectId = $projectId",
-        ).use { c ->
-            while (c.moveToNext()) {
-                names[c.getLong(0)] = c.getString(1)
-                labelPos[c.getLong(0)] = if (c.isNull(2)) null else c.getInt(2)
+        kotlinx.coroutines.runBlocking {
+            db.useReaderConnection { c ->
+                c.usePrepared(
+                    "SELECT p.id, p.originalName, l.position FROM pdf_files p LEFT JOIN labels l ON l.id = p.labelId WHERE p.projectId = $projectId",
+                ) { st ->
+                    while (st.step()) {
+                        names[st.getLong(0)] = st.getText(1)
+                        labelPos[st.getLong(0)] = if (st.isNull(2)) null else st.getInt(2)
+                    }
+                }
             }
         }
         db.close()
