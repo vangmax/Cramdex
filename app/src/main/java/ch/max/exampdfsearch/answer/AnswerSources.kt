@@ -6,6 +6,15 @@ import ch.max.exampdfsearch.meaning.Passages
 object AnswerSources {
     const val MAX_SOURCES = 4
 
+    /**
+     * Search fix step 5: the pages the written answer may use, in the order of the results. After the page check
+     * ([chosen] not null) only the pages the checker chose, so a page it found unfitting never goes into the answer;
+     * if it chose none, there is nothing and the answer is "Not found" without asking the model. Without a check
+     * (null) all pages, as before.
+     */
+    fun <T> pagesForAnswer(ranked: List<T>, chosen: Set<Pair<Long, Int>>?, key: (T) -> Pair<Long, Int>): List<T> =
+        if (chosen == null) ranked else ranked.filter { key(it) in chosen }
+
     private val small = setOf("the", "and", "for", "with", "what", "how", "why", "does", "are", "was", "that", "this", "from", "can", "its", "into", "which", "when", "who", "about", "between", "have", "has")
     private val word = Regex("[\\p{L}\\p{N}]{3,}")
 

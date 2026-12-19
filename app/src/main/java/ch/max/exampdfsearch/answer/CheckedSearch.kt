@@ -17,7 +17,11 @@ import ch.max.exampdfsearch.search.RawHit
  *    out by meaning as before the check ([RankingConfig.MEANING_Z_ONLY]).
  */
 class CheckedSearch(private val checker: PageChecker, private val chosenBonus: Double = RankingConfig.CHECK_BONUS) {
-    data class Outcome(val ranked: List<RankedHit>, val checked: Int, val chosen: Int, val ms: Long)
+    /**
+     * [chosen] are the pages the checker chose, or null if no group could be checked (search fix step 5: the written
+     * answer uses only the chosen pages).
+     */
+    data class Outcome(val ranked: List<RankedHit>, val checked: Int, val chosen: Set<Pair<Long, Int>>?, val ms: Long)
 
     suspend fun run(
         question: String,
@@ -43,6 +47,7 @@ class CheckedSearch(private val checker: PageChecker, private val chosenBonus: D
         val ranked = PageCheck.merge(wide, verdicts, chosenBonus) { r ->
             !r.hit.byMeaning || (zOf[r.hit.pdfId to r.hit.page] ?: 0.0) >= RankingConfig.MEANING_Z_ONLY
         }
-        return Outcome(ranked, verdicts.size, verdicts.count { it.value }, (System.nanoTime() - started) / 1_000_000)
+        val chosen = if (verdicts.isEmpty()) null else verdicts.filterValues { it }.keys
+        return Outcome(ranked, verdicts.size, chosen, (System.nanoTime() - started) / 1_000_000)
     }
 }

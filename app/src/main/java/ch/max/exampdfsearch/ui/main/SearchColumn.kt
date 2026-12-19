@@ -256,6 +256,7 @@ private fun AnswerBox(answer: AnswerUi, onStop: () -> Unit, onOpenSource: (Answe
         }
         if (answer.writing) AppButton("Stop", onStop, c.text, border = c.line, minHeight = 46.dp, horizontalPadding = 18.dp)
         else if (answer.stopped) Text("Stopped. The text is not complete.", style = AppText.small, color = c.soft)
-        if (answer.error == null) Text("Written from these pages. Check them before you use it.", style = AppText.small, color = c.soft)
+        // "Not found" is written without pages, so there is nothing to check (search fix step 5).
+        if (!answer.notFound && answer.error == null) Text("Written from these pages. Check them before you use it.", style = AppText.small, color = c.soft)
     }
 }

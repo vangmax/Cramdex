@@ -91,6 +91,11 @@ chosen pages always first (P@5 0.560, MRR 0.818), bonus 0.2 (0.547 / 0.834), bon
 "OFDM time and frequency" and falls from rank 2 to 14. Pages with most of the words are dropped only when the checker
 chooses no page at all. Run with `-e engines 3c` (and `-e bonus 0.2` to try another bonus).
 
+Step 5 (2026-12-19): the written answer uses only the pages the checker chose (at most 4). If it chose none, the
+answer is "Not found in your PDFs" at once, without the model, and the line "Written from these pages" is not shown.
+Checked in the app: "How does a heat pump work?" gives "Not found" (the checker chose none of the 2 pages), "What is
+the cyclic prefix in OFDM used for?" gives a right answer from Week6-7 p19, LectureNotes p88 and Slides 2025_06 p24.
+
 Step 1 also fixed the yellow marks on turned slide pages (`pdf/PageRotation.kt`, check `TextBoxCheck#rotatedSlideWordStaysOnOneLine`
 passes on the tablet). The suspected second highlight problem (main p8, solutions11 p1) is not real: the page text and the index
 text are the same (`TextBoxCheck#textDiff`), the box count is one higher only at the end, so the marks fit.

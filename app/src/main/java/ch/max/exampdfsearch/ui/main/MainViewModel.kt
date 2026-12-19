@@ -350,8 +350,9 @@ class MainViewModel(
                 meaningSnippet(store.pageText(m.pdfId, m.page), store.pictureText(m.pdfId, m.page), m)
             }
             val ranked = result.ranked.filter { it.hit.pdfId in env.pdfs }.take(RankingConfig.MAX_RESULTS)
-            android.util.Log.i("Search", "\"${input.text}\" (engine ${input.engine.number}): checked ${result.checked}, chose ${result.chosen}, ${ranked.size} hits in ${result.ms} ms")
-            val request = if (input.engine == SearchEngine.ANSWER_SEARCH) answerRequest(input, env, store, ranked, found) else null
+            android.util.Log.i("Search", "\"${input.text}\" (engine ${input.engine.number}): checked ${result.checked}, chose ${result.chosen?.size}, ${ranked.size} hits in ${result.ms} ms")
+            val forAnswer = AnswerSources.pagesForAnswer(ranked, result.chosen) { it.hit.pdfId to it.hit.page }
+            val request = if (input.engine == SearchEngine.ANSWER_SEARCH) answerRequest(input, env, store, forAnswer, found) else null
             toUi(input, project, env, outcome, ranked, preparingNotice(store), request)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e

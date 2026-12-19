@@ -83,4 +83,12 @@ class PageCheckTest {
         val ranked = listOf(hit(0, allWords = false), hit(1, allWords = false))
         assertTrue(PageCheck.merge(ranked, mapOf((1L to 0) to false, (1L to 1) to false)) { true }.isEmpty())
     }
+
+    @Test fun theAnswerUsesOnlyChosenPages() {
+        val ranked = listOf(hit(0), hit(1), hit(2))
+        val key: (RankedHit) -> Pair<Long, Int> = { it.hit.pdfId to it.hit.page }
+        assertEquals(listOf(0, 2), AnswerSources.pagesForAnswer(ranked, setOf(1L to 2, 1L to 0), key).map { it.hit.page }) // in the order of the results
+        assertTrue(AnswerSources.pagesForAnswer(ranked, emptySet(), key).isEmpty())   // nothing chosen: "Not found", no model
+        assertEquals(3, AnswerSources.pagesForAnswer(ranked, null, key).size)         // no check: as before
+    }
 }
