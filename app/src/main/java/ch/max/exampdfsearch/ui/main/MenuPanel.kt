@@ -2,6 +2,16 @@ package ch.max.exampdfsearch.ui.main
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -57,13 +67,7 @@ fun MenuPanel(
                     SectionTitle("Projects")
                     projects.forEach { p ->
                         val current = p.id == currentProjectId
-                        MenuRow(p.name, current, onClick = { onSelectProject(p.id) })
-                        if (current) {
-                            Row(Modifier.padding(start = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                AppButton("Rename", { onRenameProject(p) }, c.accent, style = AppText.note)
-                                AppButton("Delete", { onDeleteProject(p) }, c.accent, style = AppText.note)
-                            }
-                        }
+                        ProjectRow(p.name, current, onClick = { onSelectProject(p.id) }, onRename = { onRenameProject(p) }, onDelete = { onDeleteProject(p) })
                     }
                     Box(
                         Modifier.fillMaxWidth().defaultMinSize(minHeight = 44.dp).clip(RoundedCornerShape(8.dp))
@@ -127,15 +131,37 @@ private fun SectionTitle(text: String) {
     Text(text, style = AppText.small.copy(fontWeight = FontWeight.Bold), color = Theme.colors.soft, modifier = Modifier.padding(horizontal = 8.dp, vertical = 0.dp).padding(bottom = 4.dp))
 }
 
+/** One project (P1): tap opens it, long press shows "Rename" and "Delete" (owner's wish 2026-12-19). */
 @Composable
-private fun MenuRow(text: String, current: Boolean, onClick: () -> Unit) {
+private fun ProjectRow(text: String, current: Boolean, onClick: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit) {
     val c = Theme.colors
-    Box(
-        Modifier.fillMaxWidth().defaultMinSize(minHeight = 44.dp).clip(RoundedCornerShape(8.dp))
-            .background(if (current) c.pick else androidx.compose.ui.graphics.Color.Transparent)
-            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        Text(text, style = if (current) AppText.bodyBold else AppText.body, color = c.text)
+    val haptic = LocalHapticFeedback.current
+    var menuOpen by remember { mutableStateOf(false) }
+    Box {
+        Box(
+            Modifier.fillMaxWidth().defaultMinSize(minHeight = 44.dp).clip(RoundedCornerShape(8.dp))
+                .background(if (current) c.pick else androidx.compose.ui.graphics.Color.Transparent)
+                .combinedClickable(
+                    role = Role.Button,
+                    onLongClickLabel = "Rename or delete",
+                    onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); menuOpen = true },
+                    onClick = onClick,
+                ).padding(horizontal = 12.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Text(text, style = if (current) AppText.bodyBold else AppText.body, color = c.text)
+        }
+        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, containerColor = c.panel) {
+            DropdownMenuItem(
+                text = { Text("Rename", style = AppText.body, color = c.text) },
+                onClick = { menuOpen = false; onRename() },
+                modifier = Modifier.heightIn(min = 44.dp),
+            )
+            DropdownMenuItem(
+                text = { Text("Delete", style = AppText.body, color = c.text) },
+                onClick = { menuOpen = false; onDelete() },
+                modifier = Modifier.heightIn(min = 44.dp),
+            )
+        }
     }
 }

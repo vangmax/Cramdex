@@ -197,10 +197,6 @@ class MainViewModel(
     /** The Search button and the search key of the keyboard (S1). Engines 2 to 4 wait for it. */
     fun submitSearch() { submitted.value = Submitted(query.value.trim(), submitted.value.nonce + 1) }
 
-    /** Engines that the owner can pick now: 3 and 4 need both models (M2). */
-    val availableEngines: StateFlow<List<SearchEngine>> = combine(modelManager.state, answerModelManager.state) { m, a -> SearchEngine.entries.filter { it.isAvailable(m.installed, a.installed) } }
-        .distinctUntilChanged().hold(SearchEngine.entries.filter { !it.usesModels })
-
     val modelState: StateFlow<ModelState> = modelManager.state
     val answerModelState: StateFlow<ModelState> = answerModelManager.state
 

@@ -11,13 +11,6 @@ enum class SearchEngine(val number: Int, val title: String) {
     ANSWER_SEARCH(4, "Full RAG search, written answer"),
     ;
 
-    /** The name on the engine button of the search column, which has little room. The lists show the full [title]. */
-    val shortTitle: String get() = when (this) {
-        NORMAL_SEARCH -> "Normal search"
-        ANSWER_SEARCH -> "Full RAG search"
-        else -> title
-    }
-
     /** Engines 2 to 4 search only when the owner presses Search (S1). Engine 1 searches while typing. */
     val startsOnButton: Boolean get() = number >= 2
 

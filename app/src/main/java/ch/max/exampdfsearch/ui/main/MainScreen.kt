@@ -65,7 +65,6 @@ fun MainScreen(vm: MainViewModel) {
     val labelMessage by vm.labelMessage.collectAsStateWithLifecycle()
     val tabs by vm.tabs.collectAsStateWithLifecycle()
     val searchState by vm.searchState.collectAsStateWithLifecycle()
-    val availableEngines by vm.availableEngines.collectAsStateWithLifecycle()
     val modelState by vm.modelState.collectAsStateWithLifecycle()
     val answerModelState by vm.answerModelState.collectAsStateWithLifecycle()
     val answer by vm.answer.collectAsStateWithLifecycle()
@@ -185,10 +184,9 @@ fun MainScreen(vm: MainViewModel) {
                 )
             }
             SearchColumn(
-                labels = labels, state = searchState, query = query, engine = engine, availableEngines = availableEngines, onSearch = vm::submitSearch, filter = filter, readingNote = readingNote,
+                labels = labels, state = searchState, query = query, engine = engine, onSearch = vm::submitSearch, filter = filter, readingNote = readingNote,
                 selected = hitNav.current,
-                onQuery = vm::setQuery, onEngine = vm::setEngine, onFilter = vm::setFilter, onOpen = vm::openResult,
-                onSynonyms = { showSynonyms = true },
+                onQuery = vm::setQuery, onFilter = vm::setFilter, onOpen = vm::openResult,
                 answer = answer, onStopAnswer = vm::stopAnswer, onOpenSource = vm::openSource,
                 online = online,
                 synonymOffer = synonymOffer,

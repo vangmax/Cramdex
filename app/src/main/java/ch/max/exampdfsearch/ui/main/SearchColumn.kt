@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -45,9 +44,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import ch.max.exampdfsearch.search.SearchEngine
 import ch.max.exampdfsearch.ui.components.AppButton
-import ch.max.exampdfsearch.ui.components.AppDropdown
 import ch.max.exampdfsearch.ui.components.DISABLED_ALPHA
-import ch.max.exampdfsearch.ui.components.DropdownOption
 import ch.max.exampdfsearch.ui.components.NameBox
 import ch.max.exampdfsearch.ui.theme.AppText
 import ch.max.exampdfsearch.ui.theme.Theme
@@ -62,16 +59,13 @@ fun SearchColumn(
     state: SearchUiState,
     query: String,
     engine: SearchEngine,
-    availableEngines: List<SearchEngine>,
     onSearch: () -> Unit,
     filter: Long?,
     readingNote: String?,
     selected: Int?,
     onQuery: (String) -> Unit,
-    onEngine: (SearchEngine) -> Unit,
     onFilter: (Long?) -> Unit,
     onOpen: (Int) -> Unit,
-    onSynonyms: () -> Unit,
     answer: AnswerUi?,
     onStopAnswer: () -> Unit,
     onOpenSource: (AnswerRefUi) -> Unit,
@@ -130,19 +124,10 @@ fun SearchColumn(
                 }
                 if (keyboardOpen) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) { chips() }
                 else FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { chips() }
-                if (!keyboardOpen) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Engine and synonyms are chosen in Settings (owner's wish 2026-12-19); here only the hit count.
+                if (!keyboardOpen && state.query.isNotBlank()) {
                     val count = state.results.size
-                    Text(
-                        if (state.query.isBlank()) "" else if (count == 1) "1 hit" else "$count hits",
-                        style = AppText.small, color = c.soft, maxLines = 1, softWrap = false, modifier = Modifier.weight(1f),
-                    )
-                    AppButton("Synonyms", onSynonyms, c.text, border = c.line, horizontalPadding = 10.dp)
-                    AppDropdown(
-                        modifier = Modifier.widthIn(max = 190.dp),
-                        text = engine.shortTitle,
-                        options = availableEngines.map { DropdownOption(it.title) },
-                        onSelect = { onEngine(availableEngines[it]) },
-                    )
+                    Text(if (count == 1) "1 hit" else "$count hits", style = AppText.small, color = c.soft, maxLines = 1, softWrap = false)
                 }
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
@@ -218,7 +203,7 @@ private fun Results(state: SearchUiState, readingNote: String?, engine: SearchEn
             )
         } else if (state.results.isEmpty()) item {
             Text(
-                "No page found. Check the spelling, choose another label, or change the search engine.",
+                "No page found. Check the spelling, choose another label, or change the search engine in Settings.",
                 style = AppText.body, color = c.soft, modifier = Modifier.padding(16.dp),
             )
         }
