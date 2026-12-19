@@ -2,6 +2,10 @@ package ch.max.exampdfsearch.pdf
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import io.legere.pdfiumandroid.api.PdfPasswordException as PdfiumPasswordException
 import android.os.ParcelFileDescriptor
 import io.legere.pdfiumandroid.PdfiumCore
 import java.io.File
@@ -15,7 +19,11 @@ class PdfiumEngine(context: Context) : PdfEngine {
     override fun open(file: File): PdfDocument {
         val fd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
         try {
-            val doc = core.newDocument(fd)
+            val doc = try {
+                core.newDocument(fd)
+            } catch (e: PdfiumPasswordException) {
+                throw PdfPasswordException()
+            }
             val aspects = FloatArray(doc.getPageCount()) { i ->
                 page(doc, i) { it.getPageHeightPoint().toFloat() / it.getPageWidthPoint().toFloat() }
             }
@@ -41,10 +49,13 @@ class PdfiumEngine(context: Context) : PdfEngine {
         override val pageCount: Int get() = aspects.size
         override fun aspect(index: Int): Float = aspects[index]
 
-        override fun render(index: Int, bitmap: Bitmap) {
+        override fun render(index: Int, widthPx: Int, heightPx: Int): ImageBitmap {
+            val bitmap = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
+            bitmap.eraseColor(Color.WHITE)
             synchronized(lock) {
                 page(doc, index) { it.renderPageBitmap(bitmap, 0, 0, bitmap.width, bitmap.height) }
             }
+            return bitmap.asImageBitmap()
         }
 
         override fun pageText(index: Int): PageText? = synchronized(lock) {

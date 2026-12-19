@@ -1,5 +1,6 @@
 package ch.max.exampdfsearch.importer
 
+import ch.max.exampdfsearch.pdf.PdfiumEngine
 import ch.max.exampdfsearch.data.inMemory
 import android.content.Context
 import android.graphics.pdf.PdfDocument
@@ -41,7 +42,7 @@ class ImportTest {
         root = File(context.cacheDir, "import-test").apply { deleteRecursively(); mkdirs() }
         projects = ProjectRepository(db, File(root, "app"))
         imports = ImportRepository(db, File(root, "app"))
-        processor = ImportProcessor(context, db, File(root, "app"))
+        processor = ImportProcessor(db, File(root, "app"), AndroidSources(context), EngineProbe(PdfiumEngine(context)))
         projectId = projects.createProject("Signal Processing")
     }
 

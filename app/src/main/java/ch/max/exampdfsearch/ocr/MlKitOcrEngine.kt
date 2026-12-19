@@ -1,6 +1,7 @@
 package ch.max.exampdfsearch.ocr
 
-import android.graphics.Bitmap
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import ch.max.exampdfsearch.search.NormRect
 import ch.max.exampdfsearch.search.OcrWord
 import com.google.android.gms.tasks.Tasks
@@ -12,7 +13,8 @@ import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 class MlKitOcrEngine : OcrEngine {
     private val recognizer by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
 
-    override fun recognize(bitmap: Bitmap): OcrResult {
+    override fun recognize(image: ImageBitmap): OcrResult {
+        val bitmap = image.asAndroidBitmap()
         val result = Tasks.await(recognizer.process(InputImage.fromBitmap(bitmap, 0)))
         val text = StringBuilder()
         val words = ArrayList<OcrWord>()

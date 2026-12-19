@@ -19,12 +19,11 @@ import ch.max.exampdfsearch.ui.viewer.LocalDarkPages
 class MainActivity : ComponentActivity() {
     private val viewModel: MainViewModel by viewModels {
         viewModelFactory { initializer {
-            val app = application as ExamPdfApp
-            MainViewModel(app.projectRepository, app.labelRepository, app.importRepository, app.importController, app.tabRepository, app.pdfSessions,
-                app.searchService, app.synonymRepository, app.indexStores, app.appSettings, app.bookmarkRepository, app.texRepository,
-                app.meaningService, app.modelManager, app.meaningProgress, app, app.answerService, app.answerModelManager)
+            MainViewModel((application as ExamPdfApp).container)
         } }
     }
+
+    private val platformUi by lazy { AndroidPlatformUi(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -35,7 +34,7 @@ class MainActivity : ComponentActivity() {
             val system = isSystemInDarkTheme()
             AppTheme(dark = appearance.isDark(system)) {
                 CompositionLocalProvider(LocalDarkPages provides appearance.pagesDark(system)) {
-                    MainScreen(viewModel)
+                    MainScreen(viewModel, platformUi)
                 }
             }
         }

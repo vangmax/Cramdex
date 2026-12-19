@@ -1,5 +1,6 @@
 package ch.max.exampdfsearch.pdf
 
+import androidx.compose.ui.graphics.asAndroidBitmap
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -48,8 +49,7 @@ class PdfiumEngineTest {
 
     @Test fun rendersTextOntoAWhiteBitmap() {
         engine.open(twoPagePdf()).use {
-            val bitmap = Bitmap.createBitmap(600, 800, Bitmap.Config.ARGB_8888).also { b -> b.eraseColor(Color.WHITE) }
-            it.render(0, bitmap)
+            val bitmap = it.render(0, 600, 800).asAndroidBitmap()
             // The word sits at the top left: there are dark pixels there, and the bottom right stays white.
             var dark = 0
             for (x in 90..300) for (y in 120..210) if (Color.red(bitmap.getPixel(x, y)) < 100) dark++

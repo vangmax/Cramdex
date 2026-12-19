@@ -1,12 +1,12 @@
 package ch.max.exampdfsearch.checks
 
+import ch.max.exampdfsearch.AppContainer
 import ch.max.exampdfsearch.meaning.*
 
 import android.util.Log
 import androidx.test.platform.app.InstrumentationRegistry
 import ch.max.exampdfsearch.answer.AnswerModel
 import ch.max.exampdfsearch.answer.AnswerService
-import ch.max.exampdfsearch.answer.SynonymWorker
 import ch.max.exampdfsearch.search.SynonymGenerator
 import ch.max.exampdfsearch.search.SynonymList
 import kotlinx.coroutines.runBlocking
@@ -33,7 +33,7 @@ class SynonymGenCheck {
         val terms = SynonymGenerator.pickTerms(texts, SynonymList.EMPTY)
         log("${texts.size} pages -> ${terms.size} terms in ${(System.nanoTime() - t0) / 1_000_000} ms")
         terms.chunked(25).forEach { c -> log("terms: ${c.joinToString(", ") { if (it.abbreviation) it.text.uppercase() else it.text }}") }
-        val inPdfs = SynonymWorker.phraseCheck(p.store)
+        val inPdfs = AppContainer.phraseCheck(p.store)
         val answers = AnswerService(files, File(ctx.cacheDir, "litert-synonym-check"), { Long.MAX_VALUE }, {})
         val limit = InstrumentationRegistry.getArguments().getString("batches")?.toInt() ?: Int.MAX_VALUE
         try {
@@ -44,7 +44,7 @@ class SynonymGenCheck {
             val started = System.nanoTime()
             for ((i, batch) in terms.chunked(SynonymGenerator.BATCH).take(limit).withIndex()) {
                 val t = System.nanoTime()
-                val reply = runBlocking { answers.complete(SynonymGenerator.prompt(batch.map { it.text }, terms.take(SynonymWorker.TOPIC_TERMS).map { it.text }), SynonymWorker.MAX_TOKENS) }
+                val reply = runBlocking { answers.complete(SynonymGenerator.prompt(batch.map { it.text }, terms.take(AppContainer.SYNONYM_TOPIC_TERMS).map { it.text }), AppContainer.SYNONYM_MAX_TOKENS) }
                 val found = SynonymGenerator.parse(reply, batch, inPdfs)
                 groups += found.size
                 log("batch ${i + 1}: ${found.size} of ${batch.size} in ${(System.nanoTime() - t) / 1_000_000} ms")

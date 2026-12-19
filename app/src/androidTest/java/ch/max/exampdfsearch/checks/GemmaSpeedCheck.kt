@@ -1,5 +1,6 @@
 package ch.max.exampdfsearch.checks
 
+import androidx.compose.ui.graphics.asAndroidBitmap
 import ch.max.exampdfsearch.meaning.*
 
 import android.graphics.Bitmap
@@ -114,8 +115,7 @@ class GemmaSpeedCheck {
             for ((pdf, page) in listOf(51 to 1, 50 to 19, 50 to 12, 51 to 2)) {
                 pdfEngine.open(File(ctx.filesDir, "projects/1/pdfs/$pdf.pdf")).use { doc ->
                     val w = 1024
-                    val bmp = Bitmap.createBitmap(w, (w * doc.aspect(page)).toInt(), Bitmap.Config.ARGB_8888)
-                    bmp.eraseColor(Color.WHITE); doc.render(page, bmp)
+                    val bmp = doc.render(page, w, (w * doc.aspect(page)).toInt()).asAndroidBitmap()
                     val png = ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
                     bmp.recycle()
                     val text = p.store.pageText(pdf.toLong(), page) ?: ""

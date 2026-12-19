@@ -38,6 +38,9 @@ kotlin {
             implementation(compose.material3)
             implementation(compose.ui)
             implementation(compose.components.resources)
+            implementation(libs.kmp.lifecycle.viewmodel.compose)
+            implementation(libs.kmp.lifecycle.runtime.compose)
+            implementation(libs.kotlinx.serialization.json)
             // LiteRT-LM has the same Kotlin API on Android and on the desktop, but two artifacts. The shared code is
             // compiled against the desktop one; each target then runs with its own.
             compileOnly(libs.litertlm.jvm)

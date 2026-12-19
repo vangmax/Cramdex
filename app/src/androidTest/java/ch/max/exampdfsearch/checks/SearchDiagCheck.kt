@@ -1,5 +1,6 @@
 package ch.max.exampdfsearch.checks
 
+import androidx.compose.ui.graphics.asAndroidBitmap
 import ch.max.exampdfsearch.meaning.*
 
 import android.graphics.Bitmap
@@ -107,9 +108,7 @@ class SearchDiagCheck {
             if (render && (extra || rendered < 4) && rendered < 40) {
                 rendered++
                 val w = 1100
-                val bmp = Bitmap.createBitmap(w, (w * doc.aspect(h.page)).toInt(), Bitmap.Config.ARGB_8888)
-                bmp.eraseColor(Color.WHITE)
-                doc.render(h.page, bmp)
+                val bmp = doc.render(h.page, w, (w * doc.aspect(h.page)).toInt()).asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, true)
                 val cv = Canvas(bmp)
                 val paint = Paint().apply { color = Color.argb(110, 255, 200, 0); style = Paint.Style.FILL }
                 val edge = Paint().apply { color = Color.RED; style = Paint.Style.STROKE; strokeWidth = 2f }

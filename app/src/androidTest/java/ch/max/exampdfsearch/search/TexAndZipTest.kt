@@ -1,5 +1,8 @@
 package ch.max.exampdfsearch.search
 
+import ch.max.exampdfsearch.pdf.PdfiumEngine
+import ch.max.exampdfsearch.importer.EngineProbe
+import ch.max.exampdfsearch.importer.AndroidSources
 import ch.max.exampdfsearch.data.inMemory
 import android.content.Context
 import android.graphics.pdf.PdfDocument as AndroidPdf
@@ -130,7 +133,7 @@ class TexAndZipTest {
         val tree = ZipTree.build("Course", result.pdfs.map { (segments, file) -> segments to ScannedFile(Uri.fromFile(file).toString(), segments.last()) })!!
         val imports = ImportRepository(db, app, stores)
         assertEquals(3, imports.enqueueTree(projectId, tree))
-        ImportProcessor(context, db, app).processProject(projectId)
+        ImportProcessor(db, app, AndroidSources(context), EngineProbe(PdfiumEngine(context))).processProject(projectId)
 
         val pdfs = db.pdfs().observe(projectId).first().filter { it.originalName != "s.pdf" }
         assertEquals(3, pdfs.size)
