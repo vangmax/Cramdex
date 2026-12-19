@@ -74,9 +74,10 @@ class BookmarkRepositoryTest {
 
     @Test fun theEngineIsKeptPerProject() = runBlocking {
         val other = projects.createProject("Other")
-        projects.setEngine(projectId, 1)
+        projects.setEngine(projectId, 3)
         val all = projects.observeProjects().first().associate { it.id to it.engine }
-        assertEquals(1, all[projectId])
-        assertEquals(2, all[other])
+        assertEquals(3, all[projectId])
+        // New projects start with engine 1 (normal search with synonyms, since the new engine set of 2026-12-19).
+        assertEquals(1, all[other])
     }
 }
