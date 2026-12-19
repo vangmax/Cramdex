@@ -23,6 +23,9 @@ android {
         versionCode = 1
         versionName = "0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // The measuring checks in androidTest/checks need the owner's real project and models and run for minutes.
+        // Gradle's connected tests skip them; run one by hand with `adb shell am instrument -e class ...`.
+        testInstrumentationRunnerArguments["notPackage"] = "ch.max.exampdfsearch.checks"
         // The only device is an arm64 tablet. This also keeps the app file smaller.
         ndk { abiFilters += "arm64-v8a" }
     }

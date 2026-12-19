@@ -1,0 +1,26 @@
+# Changelog
+
+## Unreleased (on the way to 1.0)
+
+### Changed
+- The project is now called **Cramdex** (app name, Gradle project, repository).
+- Repository clean-up: unused code removed, compiler warnings fixed, the tablet measuring checks moved to
+  `androidTest/.../checks` (Gradle's connected tests skip them), and the docs rewritten (README, architecture, development).
+- MIT license added.
+
+## 0.1 (development builds, December 2026)
+
+Everything below was built in phases and tested on a Galaxy Tab S9.
+
+- **Phase 1, base:** projects, import of files and folders, short display names, labels and folder labels,
+  viewer with tabs. PDFium chosen over Android's PdfRenderer (see `docs/measurements/pdf-library-test.md`).
+- **Phase 2, search:** FTS5 index (bundled SQLite), OCR for pages without text (ML Kit), synonym list, typo help,
+  ranking with a label bonus, highlights, previous and next hit, label filters.
+- **Phase 3, comfort:** Settings, light and dark mode, dark PDF pages, bookmarks, ZIP import, Wikipedia button, `.tex` attachments.
+- **Phase 4, meaning search:** model download with resume, passages, EmbeddingGemma vectors, combined ranking.
+- **Phase 5, written answers:** Gemma 4 E2B on the GPU, answer written word by word with page references, stop button.
+- **Search fix (steps 0 to 5):** a test list with 35 questions; highlight fix for rotated pages; stop words and a z-score
+  gate; Gemma reads pictures of pages with little text; Gemma checks the best pages; the answer uses only checked pages.
+  Engine 3 went from P@5 0.487 / MRR 0.711 to P@5 0.567 / MRR 0.835 (see `docs/measurements/search-test-list.md`).
+- **New engine set:** 1 normal search with synonyms, 2 RAG search without a model, 3 checked RAG search, 4 written answer.
+- **Synonym list from the PDFs:** the answer model suggests groups; the owner picks them with check boxes.

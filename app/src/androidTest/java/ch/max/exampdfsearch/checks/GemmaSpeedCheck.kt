@@ -1,4 +1,6 @@
-package ch.max.exampdfsearch.meaning
+package ch.max.exampdfsearch.checks
+
+import ch.max.exampdfsearch.meaning.*
 
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -27,7 +29,7 @@ import java.io.File
  * Manual speed check for the planned search fix, on the real project 1 (reads only), Gemma 4 E2B on the GPU:
  * page enrichment at import (text and picture), a yes/no checker per passage, a list-wise checker, and the cost of a
  * title in the embedding prefix. Also memory with both models loaded.
- * `adb shell am instrument -w -e class ch.max.exampdfsearch.meaning.GemmaSpeedCheck -e parts enrich,vision,check,list,title ch.max.exampdfsearch.test/androidx.test.runner.AndroidJUnitRunner`
+ * `adb shell am instrument -w -e class ch.max.exampdfsearch.checks.GemmaSpeedCheck -e parts enrich,vision,check,list,title ch.max.exampdfsearch.test/androidx.test.runner.AndroidJUnitRunner`
  */
 class GemmaSpeedCheck {
     private fun log(s: String) = s.chunked(3500).forEach { Log.i("GemmaSpeed", it) }

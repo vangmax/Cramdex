@@ -4,7 +4,7 @@ import ch.max.exampdfsearch.search.PageSource
 import ch.max.exampdfsearch.search.Words
 
 /**
- * Search fix step 3: the words of a page that are only in its picture (a figure, a scanned slide) are read by the answer
+ * The words of a page that are only in its picture (a figure, a scanned slide) are read by the answer
  * model and stored as the page's "picture text". This object holds the pure parts: which pages, the prompt, and the
  * clean-up of the model's reply. Pure Kotlin, tested without the model.
  */

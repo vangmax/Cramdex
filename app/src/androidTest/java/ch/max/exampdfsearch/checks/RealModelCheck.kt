@@ -1,4 +1,6 @@
-package ch.max.exampdfsearch.meaning
+package ch.max.exampdfsearch.checks
+
+import ch.max.exampdfsearch.meaning.*
 
 import android.util.Log
 import androidx.test.platform.app.InstrumentationRegistry
@@ -11,7 +13,7 @@ import kotlin.concurrent.thread
 /**
  * Manual check with the real model on the tablet. Skipped when the model is not in the app (so the normal test run is not
  * affected). Run it without Gradle's uninstall so the app's data stays:
- * `adb shell am instrument -w -e class ch.max.exampdfsearch.meaning.RealModelCheck ch.max.exampdfsearch.test/androidx.test.runner.AndroidJUnitRunner`
+ * `adb shell am instrument -w -e class ch.max.exampdfsearch.checks.RealModelCheck ch.max.exampdfsearch.test/androidx.test.runner.AndroidJUnitRunner`
  */
 class RealModelCheck {
     private fun timed(name: String, limitSec: Long, block: () -> String) {

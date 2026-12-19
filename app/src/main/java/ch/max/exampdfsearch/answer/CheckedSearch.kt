@@ -9,7 +9,7 @@ import ch.max.exampdfsearch.search.RankingConfig
 import ch.max.exampdfsearch.search.RawHit
 
 /**
- * Search fix step 4: the ranking of engines 3 and 4 with the page check. The app and the test list both use it.
+ * The ranking of engines 3 and 4 with the page check. The app and the test list both use it.
  * 1. Keyword hits and meaning hits are mixed, with a lower meaning gate ([RankingConfig.CHECK_Z_ONLY]), so more right
  *    pages can come in.
  * 2. The best [RankingConfig.CHECK_COUNT] pages are checked by the answer model ([PageChecker]).

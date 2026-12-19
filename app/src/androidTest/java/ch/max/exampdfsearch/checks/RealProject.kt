@@ -1,4 +1,6 @@
-package ch.max.exampdfsearch.meaning
+package ch.max.exampdfsearch.checks
+
+import ch.max.exampdfsearch.meaning.*
 
 import android.content.Context
 import ch.max.exampdfsearch.data.AppDatabase

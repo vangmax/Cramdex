@@ -13,7 +13,7 @@ data class PassageHit(
 )
 
 /**
- * Engine 2 "RAG search, no model" (2026-12-19), also the word part of engines 3 and 4. Pure Kotlin.
+ * Engine 2 "RAG search, no model", also the word part of engines 3 and 4. Pure Kotlin.
  *
  * A page is cut into short, overlapping passages (about 4 to 5 sentences). A search ranks the passages with BM25 and
  * keeps the best passage of each page, so a page where the words stand together beats a long page where they are spread

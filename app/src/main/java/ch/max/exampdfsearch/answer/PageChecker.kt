@@ -3,7 +3,7 @@ package ch.max.exampdfsearch.answer
 import ch.max.exampdfsearch.search.RankingConfig
 
 /**
- * Search fix step 4: asks the answer model which of the best pages of a RAG search help to answer the question.
+ * Asks the answer model which of the best pages of a RAG search help to answer the question.
  * Blocking per group, so call it off the main thread.
  */
 class PageChecker(private val answers: AnswerService) {

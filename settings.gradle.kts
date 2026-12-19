@@ -13,5 +13,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "ExamPdfSearch"
+rootProject.name = "Cramdex"
 include(":app")

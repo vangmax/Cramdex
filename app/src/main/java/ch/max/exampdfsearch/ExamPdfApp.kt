@@ -64,7 +64,7 @@ class ExamPdfApp : Application() {
     val meaningProgress by lazy { MeaningProgress() }
     val meaningService by lazy { MeaningService(modelFiles, indexStores, java.io.File(cacheDir, "litert")) }
     val meaningIndexer by lazy { MeaningIndexer(indexStores, meaningService, meaningProgress) }
-    /** Search fix step 3: how far the page pictures of each project are read. */
+    /** How far the page pictures of each project are read. */
     val pictureProgress by lazy { MeaningProgress() }
     val pictureReader by lazy { ch.max.exampdfsearch.answer.PictureReader(database, filesDir, indexStores, pdfEngine, answerService, pictureProgress) }
     val importController by lazy { ImportController(this, importRepository, SourceScanner(this)) }

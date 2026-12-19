@@ -6,6 +6,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
+import ch.max.exampdfsearch.quietly
 
 /** Keeps one open [PdfSession] per PDF while its tab is open. */
 class PdfSessions(
@@ -31,7 +32,7 @@ class PdfSessions(
     suspend fun close(pdfId: Long) = mutex.withLock { sessions.remove(pdfId)?.close() }
 
     fun closeAll() {
-        sessions.values.forEach { runCatching { it.close() } }
+        sessions.values.forEach { quietly { it.close() } }
         sessions.clear()
     }
 }

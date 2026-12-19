@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
+import ch.max.exampdfsearch.quietly
 
 enum class PageSource { TEXT, OCR, TEX }
 
@@ -78,15 +79,15 @@ class IndexStore(private val file: File) {
         )
         write.exec("CREATE INDEX IF NOT EXISTS ocr_words_page ON ocr_words(pdf_id, page)")
         write.exec("CREATE TABLE IF NOT EXISTS vocab(word TEXT PRIMARY KEY NOT NULL) WITHOUT ROWID")
-        // Meaning search (phase 4): one vector per passage, and a mark for pages whose passages are done.
+        // Meaning search: one vector per passage, and a mark for pages whose passages are done.
         write.exec(
             "CREATE TABLE IF NOT EXISTS passage_vec(pdf_id INTEGER NOT NULL, page INTEGER NOT NULL, n INTEGER NOT NULL, " +
                 "vec BLOB NOT NULL, PRIMARY KEY(pdf_id, page, n)) WITHOUT ROWID",
         )
         write.exec("CREATE TABLE IF NOT EXISTS passage_done(pdf_id INTEGER NOT NULL, page INTEGER NOT NULL, PRIMARY KEY(pdf_id, page)) WITHOUT ROWID")
-        // Search fix step 3: pages whose picture was looked at (with or without a result).
+        // Pages whose picture was looked at (with or without a result).
         write.exec("CREATE TABLE IF NOT EXISTS picture_done(pdf_id INTEGER NOT NULL, page INTEGER NOT NULL, PRIMARY KEY(pdf_id, page)) WITHOUT ROWID")
-        // Engines 2 to 4 (2026-12-19): short passages of every page, so a search can rank the place where the words stand together.
+        // Engines 2 to 4: short passages of every page, so a search can rank the place where the words stand together.
         write.exec("CREATE VIRTUAL TABLE IF NOT EXISTS passage_fts USING fts5($PASSAGE_COLUMNS)")
         write.exec(
             "CREATE TABLE IF NOT EXISTS passage_rows(pdf_id INTEGER NOT NULL, page INTEGER NOT NULL, picture INTEGER NOT NULL, " +
@@ -112,7 +113,7 @@ class IndexStore(private val file: File) {
             c.exec("ALTER TABLE page_fts_new RENAME TO page_fts")
             c.exec("COMMIT")
         } catch (e: Throwable) {
-            runCatching { c.exec("ROLLBACK") }
+            quietly { c.exec("ROLLBACK") }
             throw e
         }
     }
@@ -137,7 +138,7 @@ class IndexStore(private val file: File) {
             c.exec("PRAGMA user_version = $PASSAGES_VERSION")
             c.exec("COMMIT")
         } catch (e: Throwable) {
-            runCatching { c.exec("ROLLBACK") }
+            quietly { c.exec("ROLLBACK") }
             throw e
         }
     }
@@ -191,7 +192,7 @@ class IndexStore(private val file: File) {
         try {
             c.block().also { c.exec("COMMIT") }
         } catch (e: Throwable) {
-            runCatching { c.exec("ROLLBACK") }
+            quietly { c.exec("ROLLBACK") }
             throw e
         }
     }
@@ -352,10 +353,7 @@ class IndexStore(private val file: File) {
     /** The text of every indexed page (for abbreviation suggestions). */
     fun allTexts(): List<String> = read { query("SELECT text FROM page_fts") { it.getText(0) } }
 
-    /** The text and the picture text of every indexed page, one string per page (for the synonym suggestions). */
-    fun allPageTexts(): List<String> = read { query("SELECT text, picture FROM page_fts") { it.getText(0) + " " + it.getTextOrEmpty(1) } }
-
-    // ---------------------------------------------------------------- Meaning search (phase 4)
+    // ---------------------------------------------------------------- Meaning search
 
     /** Pages (page number, text and picture text) that have no passage vectors yet, in the order of the PDFs. At most [limit]. */
     fun pagesWithoutVectors(limit: Int): List<PageText> = read {
@@ -466,7 +464,7 @@ class IndexStore(private val file: File) {
 
     fun close() {
         synchronized(writeLock) { synchronized(readLock) {
-            if (file.exists()) runCatching { connections.write.close(); connections.read.close() }
+            if (file.exists()) quietly { connections.write.close(); connections.read.close() }
         } }
     }
 }

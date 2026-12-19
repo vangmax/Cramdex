@@ -11,6 +11,7 @@ import java.io.File
 import java.io.IOException
 import java.security.DigestInputStream
 import java.security.MessageDigest
+import ch.max.exampdfsearch.quietly
 
 /**
  * The background part of the import (I3, I5, I6, I7). One PDF after the other: copy into the private storage while
@@ -95,7 +96,7 @@ class ImportProcessor(
     /** Single picked files keep a permission until they are copied. Folder grants are not touched. */
     private fun releasePermission(uri: String?) {
         if (uri == null) return
-        runCatching { context.contentResolver.releasePersistableUriPermission(Uri.parse(uri), Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        quietly { context.contentResolver.releasePersistableUriPermission(Uri.parse(uri), Intent.FLAG_GRANT_READ_URI_PERMISSION) }
     }
 
     companion object {

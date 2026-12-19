@@ -1,4 +1,6 @@
-package ch.max.exampdfsearch.meaning
+package ch.max.exampdfsearch.checks
+
+import ch.max.exampdfsearch.meaning.*
 
 import android.util.Log
 import androidx.test.platform.app.InstrumentationRegistry
@@ -19,7 +21,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Manual speed and memory check for the written-answer model. Skipped when `files/answer-test/model.litertlm` is missing.
- * `adb shell am instrument -w -e gpu true -e class ch.max.exampdfsearch.meaning.RealAnswerCheck ch.max.exampdfsearch.test/androidx.test.runner.AndroidJUnitRunner`
+ * `adb shell am instrument -w -e gpu true -e class ch.max.exampdfsearch.checks.RealAnswerCheck ch.max.exampdfsearch.test/androidx.test.runner.AndroidJUnitRunner`
  */
 class RealAnswerCheck {
     private fun memory(): String {

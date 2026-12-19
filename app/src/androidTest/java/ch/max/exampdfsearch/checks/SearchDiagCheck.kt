@@ -1,4 +1,6 @@
-package ch.max.exampdfsearch.meaning
+package ch.max.exampdfsearch.checks
+
+import ch.max.exampdfsearch.meaning.*
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -14,6 +16,7 @@ import ch.max.exampdfsearch.search.Words
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
+import ch.max.exampdfsearch.quietly
 
 /**
  * Manual diagnosis on the real project 1 (reads only). For one query (-e q, default OFDM):
@@ -21,7 +24,7 @@ import java.io.File
  * 2. per keyword page: how many places the viewer marks (same code path as MainViewModel.highlights) versus how often
  *    the word is in the page text; pages with more marks are drawn to PNG in the app's external files dir "check";
  * 3. rank, cosine and indexed text of some pages (-e pages "51:2,50:20", 1-based pages).
- * `adb shell am instrument -w -e class ch.max.exampdfsearch.meaning.SearchDiagCheck -e q OFDM ch.max.exampdfsearch.test/androidx.test.runner.AndroidJUnitRunner`
+ * `adb shell am instrument -w -e class ch.max.exampdfsearch.checks.SearchDiagCheck -e q OFDM ch.max.exampdfsearch.test/androidx.test.runner.AndroidJUnitRunner`
  */
 class SearchDiagCheck {
     private fun log(s: String) = Log.i("SearchDiag", s)
@@ -119,7 +122,7 @@ class SearchDiagCheck {
             }
         }
         log("pages with more marks than words (or huge marks): $extraPages of ${e.outcome.hits.size}; PNGs in $outDir")
-        docs.values.forEach { runCatching { it.close() } }
+        docs.values.forEach { quietly { it.close() } }
         service.release()
     }
 }

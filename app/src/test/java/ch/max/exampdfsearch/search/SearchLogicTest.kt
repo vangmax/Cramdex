@@ -102,7 +102,7 @@ class QueryBuilderTest {
     @Test fun everyWordIsNeededAndTheLastOneMayBeUnfinished() {
         val q = QueryBuilder.build("sampling theo", vocab, SynonymList.EMPTY)
         assertEquals("\"sampling\" AND \"theo\"*", q.plain!!.all)
-        assertEquals("\"sampling\" OR \"theo\"*", q.plain!!.any)
+        assertEquals("\"sampling\" OR \"theo\"*", q.plain.any)
     }
 
     @Test fun veryShortLastWordIsNotAPrefix() =

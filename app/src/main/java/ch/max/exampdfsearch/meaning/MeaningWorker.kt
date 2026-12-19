@@ -12,7 +12,7 @@ import ch.max.exampdfsearch.ExamPdfApp
 /**
  * Prepares the pages of a project in the background (M3). WorkManager keeps it over app close and restart.
  * 1. Meaning data of new pages (about 2 minutes for 1000 pages), so meaning search works soon.
- * 2. Search fix step 3: the pictures of pages with little text are read by the answer model, for at most
+ * 2. The pictures of pages with little text are read by the answer model, for at most
  *    [PICTURE_MINUTES] per run, because Android stops a background job after 10 minutes. The job then plans itself again
  *    until every page is looked at (about 30 minutes for 1000 pages).
  * 3. Meaning data again for the pages that got picture text.

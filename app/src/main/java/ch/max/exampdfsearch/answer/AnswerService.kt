@@ -17,6 +17,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
+import ch.max.exampdfsearch.quietly
 
 /** Why the written answer cannot be made now. The message is shown to the owner (R6). */
 class AnswerUnavailable(message: String) : Exception(message)
@@ -43,7 +44,7 @@ interface AnswerWriter : AutoCloseable {
 
 /**
  * Gemma 4 E2B through LiteRT-LM. On the Tab S9 the GPU needed 12 s to load, 1 to 3 s to the first word and 2 to 4 s for
- * a whole answer; the CPU needed 10 s to the first word (docs/answer-model-test.md). If the GPU fails it uses the CPU.
+ * a whole answer; the CPU needed 10 s to the first word (docs/measurements/answer-model-test.md). If the GPU fails it uses the CPU.
  * It is loaded with its picture part (vision on the GPU), so it can also read page pictures (search fix step 3); if that
  * fails it is loaded without it. Only one conversation runs at a time ([turn]): an answer waits for a picture and the
  * other way round, and the model is only closed between them.
@@ -92,7 +93,7 @@ class LiteRtAnswerWriter(private val modelFile: File, private val cacheDir: File
         try {
             conversation.sendMessage(Message.user(prompt)).toString()
         } finally {
-            runCatching { conversation.close() }
+            quietly { conversation.close() }
         }
     }
 
@@ -105,7 +106,7 @@ class LiteRtAnswerWriter(private val modelFile: File, private val cacheDir: File
         try {
             conversation.sendMessage(Message.user(Contents.of(Content.ImageBytes(png), Content.Text(prompt)))).toString()
         } finally {
-            runCatching { conversation.close() }
+            quietly { conversation.close() }
         }
     }
 
@@ -139,8 +140,8 @@ class LiteRtAnswerWriter(private val modelFile: File, private val cacheDir: File
             },
         )
         awaitClose {
-            runCatching { conversation.cancelProcess() }
-            runCatching { conversation.close() }
+            quietly { conversation.cancelProcess() }
+            quietly { conversation.close() }
             turn.unlock()
         }
     }
@@ -150,7 +151,7 @@ class LiteRtAnswerWriter(private val modelFile: File, private val cacheDir: File
         runBlocking {
             turn.withLock {
                 synchronized(this@LiteRtAnswerWriter) {
-                    runCatching { engine?.close() }
+                    quietly { engine?.close() }
                     engine = null
                 }
             }
@@ -211,12 +212,12 @@ class AnswerService(
     fun releaseIfUnwanted() { if (!wanted) release() }
 
     /** Loads the model now. Safe to call again and from any thread. */
-    fun warmUp() { runCatching { writer() } }
+    fun warmUp() { quietly { writer() } }
 
     /** Frees the memory of the model. */
     @Synchronized
     fun release() {
-        runCatching { writer?.close() }
+        quietly { writer?.close() }
         writer = null
     }
 }

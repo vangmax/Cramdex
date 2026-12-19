@@ -175,7 +175,7 @@ class MainViewModel(
 
     override fun onCleared() { sessions.closeAll() }
 
-    // ---------------------------------------------------------------- Search (phase 2)
+    // ---------------------------------------------------------------- Search
 
     val query = MutableStateFlow("")
     /** The engine of the current project (P2). The choice is saved with the project. */
@@ -206,7 +206,7 @@ class MainViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             combine(engine, modelManager.state, answerModelManager.state) { e, m, a -> Triple(e, m.installed, a.installed) }.distinctUntilChanged().collect { (e, m, a) ->
                 if (e.usesModels && m) meaning.warmUp()
-                // Search fix step 4: engines 3 and 4 both use the answer model to check the pages.
+                // Engines 3 and 4 both use the answer model to check the pages.
                 answers.wanted = e.usesModels && m && a
                 if (answers.wanted) answers.warmUp() else answers.release()
             }
@@ -241,13 +241,6 @@ class MainViewModel(
             withContext(Dispatchers.IO) { synonymRepo.save(project.id, text) }
             synonymRefresh.value++
         }
-    }
-
-    /** Adds the groups of an imported file (Y2) to the list. Lines that are already there are not added twice. */
-    fun importSynonyms(text: String) {
-        val have = synonymText.value.lines().map { it.trim() }.toSet()
-        val added = text.lines().map { it.trim() }.filter { it.isNotEmpty() && it !in have }
-        if (added.isNotEmpty()) saveSynonyms((synonymText.value.trim() + "\n" + added.joinToString("\n")).trim())
     }
 
     /** Abbreviations found in the PDFs that the list does not have yet (Y3). The owner accepts them one by one. */
@@ -293,7 +286,7 @@ class MainViewModel(
             // Engines 3 and 4: the pages with the words come at once, the pages by meaning a moment later.
             emit(toUi(input, project, env, keyword.first, keyword.second, "Looking for pages with the same meaning…"))
             val withMeaning = withContext(Dispatchers.Default) { withMeaning(input, project, env, keyword.first) }
-            // Search fix step 4: the answer model checks the best pages. Until then the list by words and meaning is shown.
+            // The answer model checks the best pages. Until then the list by words and meaning is shown.
             val found = withMeaning.found
             if (found == null || !answers.modelInstalled) { emit(withMeaning.state); return@transformLatest }
             emit(withMeaning.state.copy(notice = "Checking which pages fit your question…", answer = null))
@@ -339,7 +332,7 @@ class MainViewModel(
 
     private val checkedSearch = ch.max.exampdfsearch.answer.CheckedSearch(ch.max.exampdfsearch.answer.PageChecker(answers))
 
-    /** Search fix step 4: the best pages are checked by the answer model. If that cannot run, the list before stays (R6). */
+    /** The best pages are checked by the answer model. If that cannot run, the list before stays (R6). */
     private suspend fun withCheck(input: SearchInput, project: ProjectUi, env: SearchEnv, outcome: SearchOutcome, found: List<MeaningHit>, before: SearchUiState): SearchUiState {
         val store = indexes.get(project.id)
         return try {
@@ -429,7 +422,7 @@ class MainViewModel(
         if (readable == done && waiting == 0) null else "Reading PDFs: $done of ${readable + waiting} ready. More pages are found while this goes on."
     }.distinctUntilChanged().hold(null)
 
-    // Part B (2026-12-19): the synonym list made by the answer model.
+    // The synonym list made by the answer model.
 
     private val suggestionStore = ch.max.exampdfsearch.answer.SynonymSuggestionStore(app.filesDir)
     private val suggestionRefresh = MutableStateFlow(0)
@@ -445,7 +438,7 @@ class MainViewModel(
                     val saved = withContext(Dispatchers.IO) { suggestionStore.load(p.id) }
                     when {
                         running -> SynonymGenUi.Running(
-                            info!!.progress.getInt(ch.max.exampdfsearch.answer.SynonymWorker.KEY_DONE, 0),
+                            info.progress.getInt(ch.max.exampdfsearch.answer.SynonymWorker.KEY_DONE, 0),
                             info.progress.getInt(ch.max.exampdfsearch.answer.SynonymWorker.KEY_TOTAL, 0),
                         )
                         saved != null -> SynonymGenUi.Ready(saved.lines)
@@ -544,7 +537,7 @@ class MainViewModel(
         }
     }
 
-    // ---------------------------------------------------------------- Comfort (phase 3)
+    // ---------------------------------------------------------------- Comfort
 
     val appearance = settings.appearance
     fun setDark(dark: Boolean) = settings.setDark(dark)

@@ -165,7 +165,7 @@ fun SynonymDialog(
 }
 
 /**
- * Part B: the groups the answer model suggests. While it works, the progress and a stop button; then a list with a
+ * The groups the answer model suggests. While it works, the progress and a stop button; then a list with a
  * check box per group (all chosen at first). "Add selected" puts the chosen groups into the text above (Save keeps them).
  */
 @Composable

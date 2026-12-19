@@ -39,7 +39,7 @@ object QueryBuilder {
             val last = i == tokens.lastIndex && !question
             val alts = ArrayList<String>()
             val known = vocabulary == null || token in vocabulary || (last && vocabulary.hasPrefix(token))
-            if (!known) vocabulary?.closeSpellings(token)?.forEach { alts += term(it, false); corrections += token to it }
+            if (!known) vocabulary.closeSpellings(token).forEach { alts += term(it, false); corrections += token to it }
             group(listOf(term(token, last && token.length >= 2)) + alts)
         }
 

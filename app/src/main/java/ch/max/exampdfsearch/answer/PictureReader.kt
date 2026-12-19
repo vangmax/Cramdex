@@ -12,9 +12,10 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import java.io.ByteArrayOutputStream
 import java.io.File
+import ch.max.exampdfsearch.quietly
 
 /**
- * Search fix step 3: reads the pictures of pages with little text ([PictureText.needsPicture]) with the answer model and
+ * Reads the pictures of pages with little text ([PictureText.needsPicture]) with the answer model and
  * stores what it sees as the page's picture text, so a slide whose words are only in a figure can be found. Every page
  * is saved when it is done, so after an interruption the work continues where it stopped. Pages with enough text are
  * only marked as looked at.
@@ -65,7 +66,7 @@ class PictureReader(
                 }
             }
         } finally {
-            docs.values.forEach { runCatching { it?.close() } }
+            docs.values.forEach { quietly { it?.close() } }
             if (read > 0) android.util.Log.i("Picture", "project $projectId: $read pictures read in ${(System.nanoTime() - started) / 1_000_000_000} s")
         }
     }

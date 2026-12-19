@@ -6,6 +6,7 @@ import com.google.ai.edge.litertlm.EmbeddingEngineConfig
 import com.google.ai.edge.litertlm.EmbeddingOptions
 import com.google.ai.edge.litertlm.InputData
 import java.io.File
+import ch.max.exampdfsearch.quietly
 
 /** Turns text into vectors. Vectors have length 1, so a dot product is the cosine. */
 interface TextEmbedder : AutoCloseable {
@@ -55,7 +56,7 @@ class LiteRtEmbedder(
         } catch (e: Throwable) {
             if (!useGpu || e.message?.contains("sequence length") == true) throw e
             android.util.Log.w("Meaning", "GPU failed (${e.message?.take(100)}), using the CPU")
-            runCatching { engine?.close() }
+            quietly { engine?.close() }
             engine = null
             useGpu = false
             block(engine())
@@ -75,7 +76,7 @@ class LiteRtEmbedder(
 
     @Synchronized
     override fun close() {
-        runCatching { engine?.close() }
+        quietly { engine?.close() }
         engine = null
     }
 

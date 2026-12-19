@@ -37,6 +37,7 @@ import ch.max.exampdfsearch.ui.settings.SettingsScreen
 import ch.max.exampdfsearch.search.WikipediaLink
 import ch.max.exampdfsearch.ui.theme.AppText
 import ch.max.exampdfsearch.ui.theme.Theme
+import ch.max.exampdfsearch.quietly
 
 private sealed interface ProjectDialog {
     data object New : ProjectDialog
@@ -90,7 +91,7 @@ fun MainScreen(vm: MainViewModel) {
         if (uri != null) scope.launch { importedSynonyms = withContext(Dispatchers.IO) { runCatching { context.contentResolver.openInputStream(uri)?.bufferedReader()?.readText() }.getOrNull() } }
     }
     val exportFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
-        if (uri != null) scope.launch { withContext(Dispatchers.IO) { runCatching { context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(exportText) } } } }
+        if (uri != null) scope.launch { withContext(Dispatchers.IO) { quietly { context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(exportText) } } } }
     }
 
     val pickZip = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) vm.importZip(uri) }
@@ -194,7 +195,7 @@ fun MainScreen(vm: MainViewModel) {
                 onDismissSynonymOffer = vm::dismissSynonymOffer,
                 onWikipedia = {
                     WikipediaLink.url(query)?.let { url ->
-                        runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
+                        quietly { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
                     }
                 },
             )
@@ -281,8 +282,8 @@ private fun rememberOnline(): Boolean {
                 online = caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
             }
         }
-        runCatching { manager.registerDefaultNetworkCallback(callback) }
-        onDispose { runCatching { manager.unregisterNetworkCallback(callback) } }
+        quietly { manager.registerDefaultNetworkCallback(callback) }
+        onDispose { quietly { manager.unregisterNetworkCallback(callback) } }
     }
     return online
 }

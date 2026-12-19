@@ -1,4 +1,4 @@
-# Exam PDF Search: requirements for version 1
+# Cramdex: requirements for version 1
 
 ## 1. Goal
 The owner is a student. In an exam he types a term, sees the matching PDF pages in seconds and opens the right page with one tap. Some exams forbid WLAN, so everything used during an exam works offline. Import and setup happen at home, with internet.
@@ -148,6 +148,8 @@ Test with 40 PDFs and 1000 pages, in flight mode. These are targets to measure, 
 If engine 4 cannot reach 10 s, keep it, show the pages first and tell the owner the measured time.
 
 ## 10. Phases
+Status 2026-12-19: all 5 phases are built and tested on the tablet, followed by the search fix and the new engine set (see CHANGELOG.md). The ranking now also uses a z-score gate for meaning-only pages and a bonus for pages the answer model checked; all numbers are in `RankingConfig.kt`.
+
 1. **Base:** projects, import from files and folders, display names, labels with folder labels, viewer with tabs. Check PDF libraries on 3 real PDFs of the owner.
 2. **Search 1 and 2:** text, OCR, index, synonyms, ranking, highlighting, filters. *From here the app can be used in an exam.*
 3. **Comfort:** settings, dark mode, bookmarks, ZIP, Wikipedia button, `.tex`.

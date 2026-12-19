@@ -52,7 +52,7 @@ class SynonymSuggestionStore(private val filesDir: File) {
 }
 
 /**
- * Part B (2026-12-19): the answer model suggests synonym groups for the most important terms of a project's PDFs.
+ * The answer model suggests synonym groups for the most important terms of a project's PDFs.
  * Runs in the background (WorkManager), [SynonymGenerator.BATCH] terms per prompt, and saves the suggestions after
  * each batch. Shares the model with the reading of page pictures; the model takes turns between them.
  */

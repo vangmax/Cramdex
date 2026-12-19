@@ -4,10 +4,10 @@ import ch.max.exampdfsearch.search.RankedHit
 import ch.max.exampdfsearch.search.RankingConfig
 
 /**
- * Search fix step 4: the answer model reads the best pages of a RAG search, about 10 at a time, and names those that
+ * The answer model reads the best pages of a RAG search, about 10 at a time, and names those that
  * help to answer the question. The pure parts are here (prompt, reading the reply, the checked list); the model call is
  * in [PageChecker]. Measured on the Tab S9: about 1.5 s per group of 10 short passages. One prompt per passage was
- * slower (0.5 s each) and much too strict (docs/search-test-list.md).
+ * slower (0.5 s each) and much too strict (docs/measurements/search-test-list.md).
  */
 object PageCheck {
     /** One page to check: its place in the ranking and the passage shown to the model. */

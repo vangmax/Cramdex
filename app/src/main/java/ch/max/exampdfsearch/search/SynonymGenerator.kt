@@ -1,7 +1,7 @@
 package ch.max.exampdfsearch.search
 
 /**
- * Part B (2026-12-19): the synonym list made by the answer model. The pure parts are here: which terms of the PDFs are
+ * The synonym list made by the answer model. The pure parts are here: which terms of the PDFs are
  * asked about, the prompt, and how the reply is read and filtered. The model call is in answer/SynonymWorker.
  * Nothing goes into the list by itself: the owner picks the suggestions in the synonym dialog.
  */
@@ -178,11 +178,6 @@ object SynonymGenerator {
         val letters = abbreviation.lowercase()
         val words = full.split(' ').filter { it.isNotEmpty() && it !in StopWords }
         if (words.isEmpty() || words[0][0] != letters[0]) return false
-        fun subsequence(small: String, big: String): Boolean {
-            var i = 0
-            for (ch in big) if (i < small.length && ch == small[i]) i++
-            return i == small.length
-        }
         // One word is a full form only for "rx"/"tx" and the like ("receiver"); "ser = series" is a guess of the model.
         if (words.size == 1) return letters.length == 2 && letters.endsWith("x") && words[0][0] == letters[0]
         // Each letter is the first letter of a word; one more word at the end may stay without a letter ("gsm").

@@ -27,7 +27,7 @@ data class PageText(val text: String, val boxes: List<TextBox>)
 
 /**
  * The viewer only knows this interface, so the PDF library can be exchanged. The library is PDFium (see
- * docs/pdf-library-test.md).
+ * docs/measurements/pdf-library-test.md).
  */
 fun interface PdfEngine {
     /** Throws if the file cannot be opened. */

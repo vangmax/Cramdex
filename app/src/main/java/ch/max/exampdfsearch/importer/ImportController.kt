@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import ch.max.exampdfsearch.quietly
 
 /** What happened after the owner picked something. [message] is shown on the "Add or label PDFs" screen. */
 data class ImportOutcome(val queued: Int, val message: String)
@@ -70,7 +71,7 @@ class ImportController(
 
     /** The copy runs later in the background, so the permission must survive until then. */
     private fun keepPermission(uri: Uri) {
-        runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        quietly { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
     }
 
     private fun added(n: Int) = if (n == 1) "Added 1 PDF. It is being read." else "Added $n PDFs. They are being read."

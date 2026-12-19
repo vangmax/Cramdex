@@ -1,4 +1,6 @@
-package ch.max.exampdfsearch.meaning
+package ch.max.exampdfsearch.checks
+
+import ch.max.exampdfsearch.meaning.*
 
 import android.util.Log
 import androidx.test.platform.app.InstrumentationRegistry
@@ -13,7 +15,7 @@ import org.junit.Test
 import java.io.File
 
 /**
- * Part B: makes synonym suggestions for the owner's real project 1 as the worker does, and logs terms, replies, results
+ * Makes synonym suggestions for the owner's real project 1 as the worker does, and logs terms, replies, results
  * and times (tag SynonymGen). Reads only. Optional: -e batches 2 (only the first batches).
  */
 class SynonymGenCheck {

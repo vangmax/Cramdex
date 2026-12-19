@@ -8,7 +8,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Search fix step 4: the page check of the RAG modes. */
+/** The page check of the RAG modes. */
 class PageCheckTest {
     private fun hit(page: Int, allWords: Boolean = true, byMeaning: Boolean = false) =
         RankedHit(RawHit(1, page, "", 1.0, byMeaning = byMeaning, allWords = allWords), 1.0 - page / 100.0, 0.0)

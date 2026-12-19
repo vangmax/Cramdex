@@ -15,3 +15,6 @@ test-pdfs/
 # Models (downloaded at runtime)
 *.litertlm
 *.task
+
+# Kotlin compiler sessions
+.kotlin/

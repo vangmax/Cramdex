@@ -13,7 +13,7 @@ class QuestionSearchTest {
     @Test fun smallWordsAreLeftOut() {
         val q = QueryBuilder.build("What is aliasing and how can it be avoided?", vocab, SynonymList.EMPTY, question = true)
         assertEquals("\"aliasing\" AND \"avoided\"", q.plain!!.all)
-        assertEquals(listOf("\"aliasing\"", "\"avoided\""), q.plain!!.groups)
+        assertEquals(listOf("\"aliasing\"", "\"avoided\""), q.plain.groups)
     }
 
     @Test fun onlySmallWordsAreKept() =

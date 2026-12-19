@@ -17,8 +17,6 @@ interface ProjectDao {
     @Query("SELECT id FROM projects") suspend fun ids(): List<Long>
     /** Engines 3 and 4 need both models. Without one of them a project goes to engine 2, which needs none. */
     @Query("UPDATE projects SET engine = 2 WHERE engine >= :from") suspend fun resetEnginesFrom(from: Int)
-    /** The model of engine 4 was deleted: projects that used it go back to engine 3, which does not need it. */
-    @Query("UPDATE projects SET engine = :to WHERE engine = :from") suspend fun moveEngine(from: Int, to: Int)
 }
 
 @Dao

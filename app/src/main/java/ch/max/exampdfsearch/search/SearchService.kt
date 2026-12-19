@@ -1,7 +1,7 @@
 package ch.max.exampdfsearch.search
 
 /**
- * The search engines the owner can choose between (REQUIREMENTS section 5, new order of 2026-12-19).
+ * The search engines the owner can choose between (REQUIREMENTS section 5).
  * 1 searches while typing; 2 to 4 search on the Search button. 1 and 2 never load a model (S6).
  */
 enum class SearchEngine(val number: Int, val title: String) {

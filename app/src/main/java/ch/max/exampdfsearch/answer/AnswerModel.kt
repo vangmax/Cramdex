@@ -1,6 +1,6 @@
 package ch.max.exampdfsearch.answer
 
-/** The model of engine 4: Gemma 4 E2B (REQUIREMENTS section 8). Public download, no account. Measured in docs/answer-model-test.md. */
+/** The model of engine 4: Gemma 4 E2B (REQUIREMENTS section 8). Public download, no account. Measured in docs/measurements/answer-model-test.md. */
 object AnswerModel {
     const val TITLE = "Gemma 4 E2B"
     const val FILE_NAME = "gemma-4-E2B-it.litertlm"

@@ -6,6 +6,7 @@ import android.os.ParcelFileDescriptor
 import io.legere.pdfiumandroid.PdfiumCore
 import java.io.File
 import io.legere.pdfiumandroid.PdfDocument as NativeDocument
+import ch.max.exampdfsearch.quietly
 
 /** PDFium, the same renderer as in Chrome, in a small wrapper library (io.legere:pdfiumandroid). Gives the position of every character. */
 class PdfiumEngine(context: Context) : PdfEngine {
@@ -51,7 +52,7 @@ class PdfiumEngine(context: Context) : PdfEngine {
                 val w = page.getPageWidthPoint().toFloat()
                 val h = page.getPageHeightPoint().toFloat()
                 val rotation = page.getPageRotation()
-                page.openTextPage()!!.use { tp ->
+                page.openTextPage().use { tp ->
                     val n = tp.textPageCountChars()
                     val text = if (n > 0) tp.textPageGetText(0, n) ?: "" else ""
                     val boxes = ArrayList<TextBox>(n)
@@ -61,15 +62,15 @@ class PdfiumEngine(context: Context) : PdfEngine {
                         val s = PageRotation.toShown(r.left, r.top, r.right, r.bottom, rotation, w, h)
                         boxes += TextBox(tp.textPageGetUnicode(i).toString(), s[0], s[1], s[2], s[3])
                     }
-                    PageText(text ?: "", boxes)
+                    PageText(text, boxes)
                 }
             }
         }
 
         override fun close() {
             synchronized(lock) {
-                runCatching { doc.close() }
-                runCatching { fd.close() }
+                quietly { doc.close() }
+                quietly { fd.close() }
             }
         }
     }

@@ -14,7 +14,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 
-/** Search fix step 3: the picture text of a page in the index (own folder, never the owner's data). */
+/** The picture text of a page in the index (own folder, never the owner's data). */
 @RunWith(AndroidJUnit4::class)
 class PictureIndexTest {
     private lateinit var root: File

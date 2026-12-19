@@ -31,5 +31,5 @@ LiteRT-LM 0.20.1, 768 numbers per vector. Data: the owner's 53 PDFs, 936 pages.
 - "why does the signal fold back": no page says "fold back"; engine 3 does not find aliasing pages in this data set
   (it may have none). The top results are not better than engine 2.
 
-Manual checks on the tablet: `RealModelCheck` and `RealSearchCheck` in `app/src/androidTest/.../meaning/`
+Manual checks on the tablet: `RealModelCheck` and `RealSearchCheck` in `app/src/androidTest/.../checks/`
 (they skip when the model is not there). Run with `adb shell am instrument -w -e class ...` so the app data stays.

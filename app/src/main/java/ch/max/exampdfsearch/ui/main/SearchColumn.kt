@@ -71,10 +71,10 @@ fun SearchColumn(
     onOpenSource: (AnswerRefUi) -> Unit,
     online: Boolean,
     onWikipedia: () -> Unit,
+    modifier: Modifier = Modifier,
     synonymOffer: SynonymOfferUi? = null,
     onCreateSynonyms: () -> Unit = {},
     onDismissSynonymOffer: () -> Unit = {},
-    modifier: Modifier = Modifier,
 ) {
     val c = Theme.colors
     val focus = LocalFocusManager.current
@@ -150,7 +150,7 @@ fun SearchColumn(
     }
 }
 
-/** Part B: after the import, once per project, the offer to let the answer model make a synonym list. */
+/** After the import, once per project, the offer to let the answer model make a synonym list. */
 @Composable
 private fun SynonymOfferCard(offer: SynonymOfferUi, onCreate: () -> Unit, onDismiss: () -> Unit) {
     val c = Theme.colors

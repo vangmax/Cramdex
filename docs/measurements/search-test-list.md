@@ -11,7 +11,7 @@ search on the owner's real project 1 on the tablet, so a change is kept only if 
   export ANDROID_SERIAL=R52W701VYCW
   ./gradlew installDebug installDebugAndroidTest
   adb -s R52W701VYCW logcat -c
-  adb -s R52W701VYCW shell "am instrument -w -e class ch.max.exampdfsearch.meaning.SearchEvalCheck ch.max.exampdfsearch.test/androidx.test.runner.AndroidJUnitRunner"
+  adb -s R52W701VYCW shell "am instrument -w -e class ch.max.exampdfsearch.checks.SearchEvalCheck ch.max.exampdfsearch.test/androidx.test.runner.AndroidJUnitRunner"
   adb -s R52W701VYCW logcat -d -s SearchEval:I
   ```
   Options: `-e only ofdm,cdma` (question ids), `-e engines 3,2`. A JSON copy of the results is written to

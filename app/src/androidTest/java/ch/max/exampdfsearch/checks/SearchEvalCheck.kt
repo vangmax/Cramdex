@@ -1,4 +1,6 @@
-package ch.max.exampdfsearch.meaning
+package ch.max.exampdfsearch.checks
+
+import ch.max.exampdfsearch.meaning.*
 
 import android.util.Log
 import androidx.test.platform.app.InstrumentationRegistry
@@ -14,7 +16,7 @@ import java.io.File
  * tools/searchtest/make_test_list.py) on the owner's real project 1 and prints precision@5, recall@20 and, for the
  * questions without an answer, how many pages are wrongly shown. Reads only. Engine 3 as the app runs it, and engine 2
  * (keywords only) for comparison. Results also go to the app's external files dir, check/search_eval_<engine>.json.
- * `adb shell am instrument -w -e class ch.max.exampdfsearch.meaning.SearchEvalCheck ch.max.exampdfsearch.test/androidx.test.runner.AndroidJUnitRunner`
+ * `adb shell am instrument -w -e class ch.max.exampdfsearch.checks.SearchEvalCheck ch.max.exampdfsearch.test/androidx.test.runner.AndroidJUnitRunner`
  * Optional: -e only ofdm,cdma (question ids), -e engines 3,2.
  */
 class SearchEvalCheck {

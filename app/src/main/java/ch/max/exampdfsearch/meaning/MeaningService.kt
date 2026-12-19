@@ -3,6 +3,7 @@ package ch.max.exampdfsearch.meaning
 import ch.max.exampdfsearch.search.IndexStores
 import ch.max.exampdfsearch.search.RankingConfig
 import java.io.File
+import ch.max.exampdfsearch.quietly
 
 /** Why meaning search cannot run now. The message is shown to the owner (R6). */
 class MeaningUnavailable(message: String) : Exception(message)
@@ -50,13 +51,13 @@ class MeaningService(
 
     /** Loads the model now, so the first search does not wait for it. Safe to call again and from any thread. */
     fun warmUp() {
-        runCatching { embedder().embedQuery("ready") }
+        quietly { embedder().embedQuery("ready") }
     }
 
     /** Frees the memory of the model. */
     @Synchronized
     fun release() {
-        runCatching { embedder?.close() }
+        quietly { embedder?.close() }
         embedder = null
     }
 }

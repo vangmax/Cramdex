@@ -15,7 +15,7 @@ object RankingConfig {
     /**
      * Meaning is measured by how far a page stands out from all pages of the search (z, see MeaningHit), not by its raw
      * cosine: cosines bunch together and an unrelated question still has a "best" page. Measured on the Tab S9 with the
-     * owner's 53 PDFs and the test list (docs/search-test-list.md, 2026-12-18): for questions whose answer is not in the
+     * owner's 53 PDFs and the test list (docs/measurements/search-test-list.md, 2026-12-18): for questions whose answer is not in the
      * PDFs no page goes above z 3.1; the right pages found only by meaning are at z 3.6 to 5.3.
      * A page at [MEANING_Z_ZERO] or below gets a meaning score of 0, a page at [MEANING_Z_FULL] or above gets 1.
      */
@@ -43,7 +43,7 @@ object RankingConfig {
      */
     const val PASSAGE_COVER_POWER = 2.0
 
-    /** Search fix step 4: the best pages of a RAG search that the answer model checks. */
+    /** The best pages of a RAG search that the answer model checks. */
     const val CHECK_COUNT = 20
 
     /** Pages checked in one prompt. Measured: 10 short passages take about 1.5 s. */

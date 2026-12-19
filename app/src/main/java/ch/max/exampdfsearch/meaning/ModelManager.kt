@@ -43,8 +43,6 @@ class ModelManager(
 
     private fun read() = ModelState(installed = files.installed(expectedSize), downloadedBytes = if (files.installed(expectedSize)) expectedSize else files.partialBytes(), totalBytes = expectedSize)
 
-    fun refresh() = _state.update { read().copy(downloading = it.downloading, error = it.error.takeIf { _ -> !files.installed(expectedSize) }) }
-
     /** Starts the download, or continues one that was interrupted. */
     fun start() {
         _state.update { it.copy(error = null, downloading = true) }
