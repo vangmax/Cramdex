@@ -8,6 +8,10 @@
   `androidTest/.../checks` (Gradle's connected tests skip them), and the docs rewritten (README, architecture, development).
 - MIT license added.
 
+### Desktop version (in progress)
+- Step 1: check of PDFium, Tesseract OCR and both models on a Linux PC, on the GPU and the CPU (`tools/desktop-spike`,
+  `docs/measurements/desktop-spike.md`).
+
 ## 0.1 (development builds, December 2026)
 
 Everything below was built in phases and tested on a Galaxy Tab S9.

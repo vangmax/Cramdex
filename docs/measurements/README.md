@@ -8,6 +8,7 @@ They explain why the libraries, models and ranking numbers were chosen.
 - [answer-model-test.md](answer-model-test.md): Gemma 4 E2B speed and memory for written answers (phase 5).
 - [handwriting-test.md](handwriting-test.md): can handwritten notes be searched? (PC test; not built).
 - [search-test-list.md](search-test-list.md): the 35-question test list, how it is scored, and the results of each search fix step.
+- [desktop-spike.md](desktop-spike.md): PDFium, Tesseract and both models on a Linux PC with an AMD GPU, GPU and CPU (desktop plan step 1).
 
 **Engine numbers:** these files were written before the new engine set of 2026-12-19. In them, "engine 2" means the
 old keyword search and "engine 3" the old meaning search. Today engine 1 is the normal search with synonyms, 2 the RAG
