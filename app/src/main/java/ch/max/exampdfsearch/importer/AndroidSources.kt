@@ -1,5 +1,6 @@
 package ch.max.exampdfsearch.importer
 
+import ch.max.exampdfsearch.quietly
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -25,12 +26,12 @@ class AndroidSources(private val context: Context) : SourceAccess {
     override fun refOf(file: File): String = Uri.fromFile(file).toString()
 
     override fun keep(ref: String) {
-        runCatching { context.contentResolver.takePersistableUriPermission(Uri.parse(ref), Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        quietly { context.contentResolver.takePersistableUriPermission(Uri.parse(ref), Intent.FLAG_GRANT_READ_URI_PERMISSION) }
     }
 
     /** Single picked files keep a permission until they are copied. Folder grants are not touched. */
     override fun release(ref: String) {
-        runCatching { context.contentResolver.releasePersistableUriPermission(Uri.parse(ref), Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        quietly { context.contentResolver.releasePersistableUriPermission(Uri.parse(ref), Intent.FLAG_GRANT_READ_URI_PERMISSION) }
     }
 
     /** Returns null if the folder (and all folders below it) has no PDF. */

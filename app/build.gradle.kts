@@ -15,8 +15,10 @@ android {
         applicationId = "ch.max.exampdfsearch"
         minSdk = 33
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1"
+        // From appVersion in gradle.properties: 1.2.3 is versionCode 10203, so each release is higher than the last.
+        val appVersion = providers.gradleProperty("appVersion").get()
+        versionName = appVersion
+        versionCode = appVersion.split(".").map { it.toInt() }.let { (major, minor, patch) -> major * 10000 + minor * 100 + patch }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // The measuring checks in androidTest/checks need the owner's real project and models and run for minutes.
         // Gradle's connected tests skip them; run one by hand with `adb shell am instrument -e class ...`.

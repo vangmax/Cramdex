@@ -167,3 +167,19 @@ Status 2026-12-19: all 5 phases are built and tested on the tablet, followed by 
 8. Close the app while it reads a PDF and open it again. Reading continues.
 9. Restart the tablet in flight mode. Engines 1 to 4 all work, if their models were downloaded before.
 10. Delete the models. Engines 1 and 2 still work.
+
+## 12. Desktop version
+Decided by the owner in December 2026. The tablet rules above stay; this section adds what is different on a PC.
+
+- **Platforms:** Windows and Linux are release 1.0 and tested by the owner. macOS is a pre-release (0.1), built but not
+  tested. Android and the desktop share one version number.
+- **Same app:** all four engines, the same screens, texts and data model. Words that name the device say "computer"
+  and "Click" instead of "tablet" and "Tap".
+- **Models:** they try the graphics card first and use the processor when it fails, on any PC, not only one maker.
+  The choice is kept; Settings says when the processor is used and offers to try the graphics card again.
+- **Mouse:** a right click does what a long press does on the tablet.
+- **Window:** can be resized down to 480 × 560. Below 1000 dp the menu lies over the content; below 720 dp only the
+  results or the PDF is shown, with "Back to results". The width of the search column can be dragged on both
+  platforms and is kept; a double-click or double-tap on the divider resets it.
+- **Icon:** design 1 "C-lens" (`branding/cramdex-icon.svg`), on Android and in the desktop window and packages.
+- **Offline:** as on the tablet. The only network use is the optional model download and the Wikipedia button.

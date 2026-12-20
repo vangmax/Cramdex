@@ -6,7 +6,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import ch.max.exampdfsearch.AppContainer
 import ch.max.exampdfsearch.ui.main.MainScreen
 import ch.max.exampdfsearch.ui.main.MainViewModel

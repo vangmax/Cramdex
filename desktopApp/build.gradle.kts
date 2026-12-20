@@ -38,8 +38,10 @@ val pdfiumPlatform = when (composeResourceOs) {
 
 dependencies {
     implementation(project(":shared"))
-    implementation(compose.desktop.currentOs)
-    implementation(compose.components.resources)
+    // Compose for this computer's system (each package is built on its own system, see docs/development.md).
+    implementation(libs.cmp.desktop)
+    implementation(libs.cmp.desktop.get().let { "${it.module.group}:desktop-jvm-$composeResourceOs:${it.version}" })
+    implementation(libs.cmp.resources)
     implementation(libs.kotlinx.coroutines.swing)
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.sqlite.bundled)
@@ -51,7 +53,7 @@ dependencies {
     implementation(variantOf(libs.bytedeco.leptonica) { classifier(javacppPlatform) })
     implementation(variantOf(libs.bytedeco.javacpp) { classifier(javacppPlatform) })
     testImplementation(libs.junit)
-    testImplementation(compose.desktop.uiTestJUnit4)
+    testImplementation(libs.cmp.ui.test.junit4)
     testImplementation(libs.kotlinx.serialization.json)
 }
 
@@ -59,7 +61,7 @@ dependencies {
 val pdfiumRelease = "chromium/8206"
 val appResources = layout.projectDirectory.dir("appResources")
 
-val fetchNative by tasks.registering {
+val fetchNative = tasks.register("fetchNative") {
     description = "Downloads PDFium for this platform and the OCR language files into appResources/."
     val pdfiumDir = appResources.dir(composeResourceOs)
     val tessDir = appResources.dir("common/tessdata")
@@ -104,7 +106,7 @@ compose.desktop {
             appResourcesRootDir.set(appResources)
             targetFormats(TargetFormat.Msi, TargetFormat.Deb, TargetFormat.Dmg)
             packageName = "Cramdex"
-            packageVersion = rootProject.extra.properties["appVersion"]?.toString() ?: "1.0.0"
+            packageVersion = providers.gradleProperty("appVersion").get() // gradle.properties, shared with Android
             modules("java.sql", "jdk.unsupported", "java.net.http")
             // Made by tools/icon/make_icons.py from branding/cramdex-icon.svg.
             linux { iconFile.set(project.file("icons/cramdex.png")) }

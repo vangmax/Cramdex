@@ -1,7 +1,7 @@
 # Desktop check (plan step 1, 2026-12-19)
 
 The goal was to check, before the real work starts, that every part of Cramdex that is tied to Android has a desktop
-version that works. The check program is in `tools/desktop-spike` (it is not part of the app build).
+version that works. The check program was `tools/desktop-spike` (removed in the clean-up before 1.0; it is in commit `f3673cf`). Its code lives on in `desktopApp/`.
 
 PC: Linux (Ubuntu), AMD Ryzen with Radeon 680M (integrated GPU), 16 threads, 30 GB RAM, Java 25.
 Windows and macOS were not tested yet.

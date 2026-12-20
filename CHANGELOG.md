@@ -2,6 +2,17 @@
 
 ## Unreleased (on the way to 1.0)
 
+### Clean-up before 1.0
+- One version number for Android and the desktop: `appVersion=1.0.0` in `gradle.properties` (Android `versionCode`
+  10000, so it installs over the old 0.1 and keeps the data).
+- The step 1 check program `tools/desktop-spike` is removed; the desktop app replaced it (code in commit `f3673cf`).
+- Compiler warnings fixed: unused `runCatching` results (now `quietly`), the old `java.net.URL` constructors in the
+  model download, expect/actual classes allowed by a compiler flag, and the deprecated Compose Gradle shortcuts
+  replaced by entries in the version catalog. The desktop UI tests use the new `v2.runDesktopComposeUiTest`.
+  Left on purpose: the text fields still use the `String` version of `BasicTextField` (the move to `TextFieldState`
+  would touch the search field right before the release) and one warning inside the PDFium library for Android.
+- README, architecture, development and REQUIREMENTS (new section 12) describe the desktop version.
+
 ### Changed
 - The project is now called **Cramdex** (app name, Gradle project, repository).
 - Repository clean-up: unused code removed, compiler warnings fixed, the tablet measuring checks moved to
@@ -9,7 +20,7 @@
 - MIT license added.
 
 ### Desktop version (in progress)
-- Step 1: check of PDFium, Tesseract OCR and both models on a Linux PC, on the GPU and the CPU (`tools/desktop-spike`,
+- Step 1: check of PDFium, Tesseract OCR and both models on a Linux PC, on the GPU and the CPU (`tools/desktop-spike`, removed later,
   `docs/measurements/desktop-spike.md`).
 - Step 2: new `shared/` module (Kotlin Multiplatform, targets Android and desktop JVM) with all code that has no
   Android types, including the search index and the model code, and its 193 unit tests. The Android app depends on it

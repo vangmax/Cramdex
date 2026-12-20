@@ -7,7 +7,7 @@ import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.performMouseInput
-import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import ch.max.exampdfsearch.AppContainer
 import ch.max.exampdfsearch.ui.main.MainScreen
 import ch.max.exampdfsearch.ui.main.MainViewModel

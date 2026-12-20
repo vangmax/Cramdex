@@ -3,8 +3,9 @@
 > **All code in this repository was generated with Claude (Anthropic).**
 > None of it was written by me. I wrote the requirements, tested the app on my tablet and decided what to keep.
 
-Cramdex is an Android tablet app for searching your own lecture PDFs during an exam, with no internet needed.
-Type a term, see the matching pages within seconds, and open the right page with one tap.
+Cramdex searches your own lecture PDFs during an exam, with no internet needed. It runs on Android tablets and on
+Windows and Linux PCs (a macOS version is an untested pre-release). Type a term, see the matching pages within
+seconds, and open the right page with one tap or click.
 
 ![Search and viewer](ui/screenshots/1-search.png)
 
@@ -34,6 +35,12 @@ Engines 3 and 4 need two models that you download once in Settings (about 165 MB
 - An Android tablet with Android 13 (API 33) or newer and an arm64 CPU. The app is built and tested on a Samsung Galaxy Tab S9, in landscape.
 - For engines 3 and 4: about 3 GB of free storage and 8 GB of RAM or more.
 
+**PC (Windows or Linux, 64-bit x86):**
+- 8 GB of RAM or more for engines 3 and 4 (both models together use about 4 GB).
+- The models use the graphics card through Vulkan (Linux) or DirectX 12 (Windows), from any maker. If that does not
+  work, they use the processor; Settings then says so. Tested on Linux with an AMD Radeon 680M.
+- macOS (Apple silicon or Intel): pre-release, built but not tested.
+
 ## Build and install
 
 ```bash
@@ -45,9 +52,16 @@ export JAVA_HOME=/path/to/android-studio/jbr   # the JDK that comes with Android
 
 Or open the folder in Android Studio and press Run. More details are in [docs/development.md](docs/development.md).
 
-**Desktop version (in progress):** Linux and Windows, with JDK 22 or newer: `./gradlew :desktopApp:run`. All four
-engines work; the models use the graphics card and fall back to the processor (`docs/measurements/desktop-engines.md`).
-The window can be resized down to 480 x 560; smaller windows get a simpler layout.
+**PC version from the source code** (JDK 22 or newer, no Android SDK needed):
+
+```bash
+./gradlew :desktopApp:run        # Linux and macOS; on Windows: .\gradlew.bat :desktopApp:run
+```
+
+The first start downloads PDFium and the OCR data (about 15 MB). The data lives in `~/.local/share/Cramdex` (Linux),
+`%LOCALAPPDATA%\Cramdex` (Windows) or `~/Library/Application Support/Cramdex` (macOS). On Linux,
+`./gradlew :desktopApp:installLinuxLauncher` once adds Cramdex to the app overview with its icon.
+Install packages (`.msi`, `.deb`, AppImage, `.dmg`) come with the releases.
 
 ## First use
 
@@ -61,7 +75,7 @@ The window can be resized down to 480 x 560; smaller windows get a simpler layou
 - [REQUIREMENTS.md](REQUIREMENTS.md): what the app must do (the source of truth for behaviour)
 - [docs/architecture.md](docs/architecture.md): how the code is organised and how data flows
 - [docs/development.md](docs/development.md): building, testing and measuring on the tablet
-- [docs/measurements/](docs/measurements/): speed and quality measurements on the Tab S9
+- [docs/measurements/](docs/measurements/): speed and quality measurements on the Tab S9 and a Linux PC
 - [CHANGELOG.md](CHANGELOG.md): what changed in each version
 - `ui/`: the design drawings (screenshots and HTML) the screens were built from
 

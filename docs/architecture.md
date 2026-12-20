@@ -1,7 +1,7 @@
 # Architecture
 
 Cramdex is written in Kotlin with Jetpack Compose. The package is `ch.max.exampdfsearch` (it kept the old name so the
-installed app and its data stay in place). A desktop version (Windows, Linux, macOS) is being built.
+installed app and its data stay in place). The same code runs as a desktop app on Windows, Linux and macOS.
 
 ## Modules
 
@@ -10,7 +10,6 @@ installed app and its data stay in place). A desktop version (Windows, Linux, ma
 | `shared/` | Kotlin Multiplatform library with two targets, `android` and `jvm` (desktop). Holds almost everything: the Room database (driver mode), import, the indexer, search and ranking, the FTS5 index, the model code, the background job bodies (`AppContainer`), and all Compose screens with `MainViewModel`. Compose Multiplatform 1.13; the app font is a Compose resource. |
 | `app/` | The Android app: `AndroidPlatform` (PDFium wrapper, ML Kit OCR, the system file picker through content URIs, SharedPreferences), `AndroidJobs` (WorkManager workers that call the shared job bodies), `AndroidPlatformUi`, `MainActivity`. |
 | `desktopApp/` | Cramdex for Windows, Linux and macOS: `DesktopPlatform` (PDFium through Java's Foreign Function API, Tesseract OCR, plain file paths, a properties file), `DesktopJobs` (coroutines), `DesktopPlatformUi` (system file dialogs), and the window (`Main.kt`). |
-| `tools/desktop-spike/` | The desktop check from plan step 1 (not part of the build). |
 
 Both targets are JVMs, so `shared/src/commonMain` may use JDK classes (`java.io.File`, `java.util.zip`, ...).
 LiteRT-LM has the same Kotlin API on Android (`litertlm-android`) and on the desktop (`litertlm-jvm`): the shared code

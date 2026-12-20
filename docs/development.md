@@ -7,6 +7,8 @@
 - A tablet with USB debugging on. With more than one device connected, choose it with `adb -s <serial>` or
   `export ANDROID_SERIAL=<serial>`.
 - Only `arm64-v8a` is built (`app/build.gradle.kts`), because the target device is an arm64 tablet.
+- **Version number:** `appVersion` in `gradle.properties` is the one version of Cramdex. The Android app takes its
+  `versionName` from it and `versionCode` = major × 10000 + minor × 100 + patch; the desktop packages use it as is.
 
 ## Everyday commands
 

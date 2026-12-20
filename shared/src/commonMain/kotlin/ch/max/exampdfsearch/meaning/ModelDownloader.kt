@@ -6,7 +6,7 @@ import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
 import java.net.HttpURLConnection
-import java.net.URL
+import java.net.URI
 
 /**
  * Downloads one file and can continue after an interruption (M1). The data goes into [ModelFiles.partial] and the
@@ -67,7 +67,7 @@ class ModelDownloader(private val connectTimeoutMs: Int = 15_000, private val re
     private fun open(url: String, from: Long): HttpURLConnection {
         var current = url
         repeat(6) {
-            val c = URL(current).openConnection() as HttpURLConnection
+            val c = URI(current).toURL().openConnection() as HttpURLConnection
             c.connectTimeout = connectTimeoutMs
             c.readTimeout = readTimeoutMs
             c.instanceFollowRedirects = false
@@ -76,7 +76,7 @@ class ModelDownloader(private val connectTimeoutMs: Int = 15_000, private val re
             if (code in listOf(301, 302, 303, 307, 308)) {
                 val next = c.getHeaderField("Location") ?: throw IOException("Bad redirect.")
                 c.disconnect()
-                current = URL(URL(current), next).toString()
+                current = URI(current).resolve(next).toString()
             } else {
                 return c
             }

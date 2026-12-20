@@ -15,6 +15,8 @@ room {
 
 
 kotlin {
+    // expect/actual classes (DeviceWords, Room's database constructor) are stable enough for this app.
+    compilerOptions { freeCompilerArgs.add("-Xexpect-actual-classes") }
     android {
         namespace = "ch.max.exampdfsearch.shared"
         // 37.1 like the app: Compose 1.13 needs it (checkAndroidMainAarMetadata).
@@ -34,11 +36,11 @@ kotlin {
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.androidx.sqlite.bundled)
             implementation(libs.androidx.room.runtime)
-            implementation(compose.runtime)
-            implementation(compose.foundation)
-            implementation(compose.material3)
-            implementation(compose.ui)
-            implementation(compose.components.resources)
+            implementation(libs.cmp.runtime)
+            implementation(libs.cmp.foundation)
+            implementation(libs.cmp.material3)
+            implementation(libs.cmp.ui)
+            implementation(libs.cmp.resources)
             implementation(libs.kmp.lifecycle.viewmodel.compose)
             implementation(libs.kmp.lifecycle.runtime.compose)
             implementation(libs.kotlinx.serialization.json)

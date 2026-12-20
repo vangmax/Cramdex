@@ -1,5 +1,6 @@
 package ch.max.exampdfsearch.desktop
 
+import ch.max.exampdfsearch.quietly
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
@@ -49,11 +50,9 @@ fun main() {
  */
 private fun nameLinuxWindowClass() {
     if (!System.getProperty("os.name").startsWith("Linux")) return
-    runCatching {
-        val toolkit = java.awt.Toolkit.getDefaultToolkit()
-        if (toolkit.javaClass.name != "sun.awt.X11.XToolkit") return
-        toolkit.javaClass.getDeclaredField("awtAppClassName").apply { isAccessible = true }.set(null, LINUX_WINDOW_CLASS)
-    }
+    val toolkit = java.awt.Toolkit.getDefaultToolkit()
+    if (toolkit.javaClass.name != "sun.awt.X11.XToolkit") return
+    quietly { toolkit.javaClass.getDeclaredField("awtAppClassName").apply { isAccessible = true }.set(null, LINUX_WINDOW_CLASS) }
 }
 
 /** The window class on Linux; the launcher file's StartupWMClass must be the same. */
