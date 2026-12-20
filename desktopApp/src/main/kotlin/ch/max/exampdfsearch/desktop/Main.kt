@@ -13,6 +13,14 @@ import ch.max.exampdfsearch.AppLog
 import ch.max.exampdfsearch.ui.main.MainScreen
 import ch.max.exampdfsearch.ui.main.MainViewModel
 import java.awt.Dimension
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import org.jetbrains.skia.Image
+
+/** The window and taskbar icon (made by tools/icon/make_icons.py). */
+private val appIcon: Painter? = Thread.currentThread().contextClassLoader.getResourceAsStream("cramdex-icon.png")
+    ?.use { BitmapPainter(Image.makeFromEncoded(it.readBytes()).toComposeImageBitmap()) }
 
 /** Cramdex on Windows, Linux and macOS. The screens and services are the same as on the tablet. */
 fun main() {
@@ -21,7 +29,7 @@ fun main() {
     container.start()
     application {
         val state = rememberWindowState(size = DpSize(1400.dp, 880.dp), position = WindowPosition.PlatformDefault)
-        Window(onCloseRequest = ::exitApplication, state = state, title = "Cramdex") {
+        Window(onCloseRequest = ::exitApplication, state = state, title = "Cramdex", icon = appIcon) {
             // Smaller windows get a simpler layout (WidthClass); below this size the texts no longer fit.
             DisposableEffect(Unit) { window.minimumSize = Dimension(480, 560); onDispose {} }
             val vm = remember { MainViewModel(container) }

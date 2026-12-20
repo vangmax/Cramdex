@@ -54,6 +54,20 @@ CRAMDEX_UI_HOME=/tmp/ui-home CRAMDEX_SHOTS=/tmp/shots ./gradlew :desktopApp:test
 CRAMDEX_UI_HOME=/tmp/ui-home CRAMDEX_SHOTS=/tmp/shots ./gradlew :desktopApp:test --tests '*DesktopUiCheck*'
 ```
 
+## App icon
+
+`branding/cramdex-icon.svg` (design 1 "C-lens") is the only source. After changing it, run
+
+```bash
+python3 tools/icon/make_icons.py   # needs Inkscape and Pillow
+```
+
+It writes the Android adaptive icon (`app/src/main/res/mipmap-*`, with a one-colour layer for themed icons and the
+background colour in `values/ic_launcher_background.xml`), `desktopApp/icons/cramdex.png|.ico|.icns` for the packages
+and `desktopApp/src/main/resources/cramdex-icon.png` for the window. The results are committed, so builds need neither
+tool. The SVG keeps two groups, `background` and `foreground`, on the 108 x 108 grid of an adaptive icon; its comment
+lists the rules for a new design. On the tablet the launcher may show the old icon until it refreshes its cache.
+
 ## Tests on the tablet
 
 There are two kinds of instrumented tests in `app/src/androidTest`:
@@ -111,7 +125,8 @@ shared/              code for both platforms: logic, database (schemas/), screen
 app/                 the Android app (src/main, src/test, src/androidTest)
 desktopApp/          the desktop app (Windows, Linux, macOS)
 docs/                architecture, development, measurements, history (the first prompt)
-tools/               PC scripts: search test list generator, handwriting test
+tools/               PC scripts: search test list generator, handwriting test, icon generator
+branding/            the app icon (one SVG; tools/icon/make_icons.py makes all icon files from it)
 ui/                  design drawings: screenshots and HTML
 third_party/         licences of bundled fonts
 REQUIREMENTS.md      the requirements for version 1

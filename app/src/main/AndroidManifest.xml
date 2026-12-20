@@ -6,6 +6,8 @@
     <application
         android:name=".ExamPdfApp"
         android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="false"
         android:theme="@style/Theme.ExamPdfSearch">

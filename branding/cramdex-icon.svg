@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Cramdex app icon, design 1 "C-lens" (owner's choice 2026-12-19, from the "Cramdex logo ideas" canvas).
+  The only source of all icons: run tools/icon/make_icons.py after changing it.
+
+  Rules for a new design (the script relies on them):
+  - viewBox 0 0 108 108, the grid of an Android adaptive icon. The visible tile is 18..90; keep the foreground
+    inside the circle of radius 33 around (54, 54), which every Android icon shape shows.
+  - <g id="background">: the tile, a rounded square at 18..90. Its fill is also the Android background colour.
+  - <g id="foreground">: everything on the tile.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="108" height="108">
+  <g id="background">
+    <rect x="18" y="18" width="72" height="72" rx="17" fill="#1D2B3A"/>
+  </g>
+  <g id="foreground" transform="translate(54 54) scale(.86) translate(-54 -54)">
+    <!-- The C, ending in the handle of a magnifying glass. -->
+    <path d="M62.73 35.27A18 18 0 1 0 62.73 60.73L76 74" transform="translate(0 2)" fill="none" stroke="#FFFFFF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- The highlighted line, the yellow of a search hit. -->
+    <rect x="45" y="45.5" width="31" height="9" rx="2.5" fill="#FFD84D"/>
+  </g>
+</svg>

@@ -105,6 +105,10 @@ compose.desktop {
             packageName = "Cramdex"
             packageVersion = rootProject.extra.properties["appVersion"]?.toString() ?: "1.0.0"
             modules("java.sql", "jdk.unsupported", "java.net.http")
+            // Made by tools/icon/make_icons.py from branding/cramdex-icon.svg.
+            linux { iconFile.set(project.file("icons/cramdex.png")) }
+            windows { iconFile.set(project.file("icons/cramdex.ico")) }
+            macOS { iconFile.set(project.file("icons/cramdex.icns")) }
         }
     }
 }

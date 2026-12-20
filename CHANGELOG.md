@@ -29,6 +29,9 @@
 - Step 5: the desktop window can be made as small as 480 x 560. Below 1000 dp the menu lies over the content and the
   search column is narrower; below 720 dp the results and the open PDF take turns ("Back to results"), "Add or label
   PDFs" puts the folders above the PDFs and Settings uses one column. The tablet looks as before.
+- Step 6: app icon from design 1 "C-lens": Android adaptive icon (with a themed one-colour layer), the desktop window
+  icon, and `.png`/`.ico`/`.icns` for the Linux, Windows and macOS packages. All made from `branding/cramdex-icon.svg`
+  by `tools/icon/make_icons.py`.
 - Texts on the desktop say "computer" and "Click" instead of "tablet" and "Tap". The top bar says "Cramdex" (not the
   old name) when no project is open.
 
