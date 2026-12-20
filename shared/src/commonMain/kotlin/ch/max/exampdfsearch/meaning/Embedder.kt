@@ -27,8 +27,10 @@ interface TextEmbedder : AutoCloseable {
 class LiteRtEmbedder(
     private val modelFile: File,
     private val cacheDir: File,
-    private var useGpu: Boolean = true,
+    /** Remembers a failed graphics card across starts; null: try it at every start. */
+    private val gpu: GpuChoice? = null,
 ) : TextEmbedder {
+    private var useGpu: Boolean = gpu?.useGpu ?: true
     private var engine: EmbeddingEngine? = null
     private val options = EmbeddingOptions(normalize = true)
 
@@ -44,7 +46,7 @@ class LiteRtEmbedder(
             ),
         )
         val t = System.nanoTime()
-        e.initialize()
+        if (useGpu && gpu != null) gpu.loading { e.initialize() } else e.initialize()
         AppLog.i("Meaning", "model loaded on the ${if (useGpu) "GPU" else "CPU"} in ${(System.nanoTime() - t) / 1_000_000} ms")
         engine = e
         e
@@ -61,6 +63,7 @@ class LiteRtEmbedder(
             quietly { engine?.close() }
             engine = null
             useGpu = false
+            gpu?.failed()
             block(engine())
         }
     }

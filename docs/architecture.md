@@ -115,9 +115,18 @@ query ──► QueryBuilder (words, stop words, typos, synonyms, FTS5 syntax)
 | Model | EmbeddingGemma 2 text 270M | Gemma 4 E2B (instruction tuned) |
 | Size | about 165 MB | about 2.5 GB |
 | Used for | passage and question vectors | page check, written answers, picture text, synonym suggestions |
-| Runtime | LiteRT-LM, GPU with CPU fallback | LiteRT-LM, GPU, loaded with vision |
+| Runtime | LiteRT-LM, GPU with CPU fallback | LiteRT-LM, GPU with CPU fallback, loaded with vision (on the CPU too) |
 
 Both are downloaded in Settings with resume and an exact size check, then work offline.
+
+**GPU or CPU (`meaning/GpuChoice.kt`).** Each model tries the GPU first: Vulkan on Linux, DirectX 12 on Windows (Mac not
+tested) and the tablet GPU on Android, so it does not depend on the card maker. If loading or running on the GPU throws, the
+model uses the CPU and `GpuChoice` saves that in the settings store (`gpu_off_meaning`, `gpu_off_answer`), so the
+next start does not try the GPU again. Some GPU failures stop the whole process inside the native library instead of
+throwing. So `gpu_loading_<model>` is saved before a GPU load and removed after it; if it is still there at the next
+start, that start uses the CPU. Settings then says the models use the processor and offers "Try the graphics card
+again" (`AppContainer.tryGpuAgain`). On Android the settings are written with `commit()` so the mark is on disk
+before a possible stop.
 **Release order matters:** always close the answer model before the meaning model. The other order crashes the Adreno
 GPU driver on the Tab S9 (`ExamPdfApp.deleteModel`).
 

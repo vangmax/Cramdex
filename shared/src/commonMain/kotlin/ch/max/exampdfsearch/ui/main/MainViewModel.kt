@@ -214,6 +214,11 @@ class MainViewModel(private val app: AppContainer) : ViewModel() {
     fun downloadAnswerModel() = answerModelManager.start()
     fun pauseAnswerModelDownload() = answerModelManager.pause()
     fun deleteAnswerModel() { viewModelScope.launch(Dispatchers.IO) { app.deleteAnswerModel() } }
+
+    /** True if a model uses the processor because the graphics card did not work on this device (desktop step 4). */
+    val gpuOff: StateFlow<Boolean> = combine(app.meaningGpu.off, app.answerGpu.off) { a, b -> a || b }.hold(false)
+
+    fun tryGpuAgain() { viewModelScope.launch(Dispatchers.IO) { app.tryGpuAgain() } }
     fun downloadModel() = modelManager.start()
     fun pauseModelDownload() = modelManager.pause()
     fun deleteModel() { viewModelScope.launch(Dispatchers.IO) { app.deleteModel() } }

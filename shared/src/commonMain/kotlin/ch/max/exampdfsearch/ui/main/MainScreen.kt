@@ -59,6 +59,7 @@ fun MainScreen(vm: MainViewModel, platform: PlatformUi) {
     val current by vm.currentProject.collectAsStateWithLifecycle()
     val labels by vm.labels.collectAsStateWithLifecycle()
     val pdfs by vm.pdfs.collectAsStateWithLifecycle()
+    val gpuOff by vm.gpuOff.collectAsStateWithLifecycle()
     val files by vm.files.collectAsStateWithLifecycle()
     val selectedFolderId by vm.selectedFolderId.collectAsStateWithLifecycle()
     val importMessage by vm.importMessage.collectAsStateWithLifecycle()
@@ -156,6 +157,7 @@ fun MainScreen(vm: MainViewModel, platform: PlatformUi) {
                 onDownloadModel = vm::downloadModel, onPauseDownload = vm::pauseModelDownload, onDeleteModel = vm::deleteModel,
                 answerModelState = answerModelState, pictures = pictureProgress, onDownloadAnswerModel = vm::downloadAnswerModel,
                 onPauseAnswerDownload = vm::pauseAnswerModelDownload, onDeleteAnswerModel = vm::deleteAnswerModel,
+                gpuOff = gpuOff, onTryGpu = vm::tryGpuAgain,
                 modifier = Modifier.weight(1f).windowInsetsPadding(WindowInsets.navigationBars),
             )
             return@Column

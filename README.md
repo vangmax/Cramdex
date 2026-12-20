@@ -45,7 +45,8 @@ export JAVA_HOME=/path/to/android-studio/jbr   # the JDK that comes with Android
 
 Or open the folder in Android Studio and press Run. More details are in [docs/development.md](docs/development.md).
 
-**Desktop version (in progress):** Linux and Windows, with JDK 22 or newer: `./gradlew :desktopApp:run`.
+**Desktop version (in progress):** Linux and Windows, with JDK 22 or newer: `./gradlew :desktopApp:run`. All four
+engines work; the models use the graphics card and fall back to the processor (`docs/measurements/desktop-engines.md`).
 
 ## First use
 

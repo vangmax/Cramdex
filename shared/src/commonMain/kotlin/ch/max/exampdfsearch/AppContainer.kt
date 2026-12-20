@@ -35,6 +35,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import java.io.File
+import ch.max.exampdfsearch.meaning.GpuChoice
 
 /**
  * Creates and holds the services of the whole process, lazily, and the bodies of the background jobs. The same on
@@ -65,15 +66,19 @@ class AppContainer(val platform: Platform) {
     val answerModelManager by lazy {
         ModelManager(answerModelFiles, jobs, AnswerModel.URL, AnswerModel.SIZE_BYTES, kind = ModelManager.KIND_ANSWER)
     }
+    /** Whether the graphics card works for each model on this device, kept across starts (desktop step 4). */
+    val meaningGpu by lazy { GpuChoice(platform.settings, "meaning") }
+    val answerGpu by lazy { GpuChoice(platform.settings, "answer") }
     val answerService by lazy {
         AnswerService(
             answerModelFiles, File(platform.cacheDir, "litert-answer"),
             freeMemory = { platform.freeMemoryBytes() },
             freeOthers = { meaningService.release() },
+            gpu = answerGpu,
         )
     }
     val meaningProgress by lazy { MeaningProgress() }
-    val meaningService by lazy { MeaningService(modelFiles, indexStores, File(platform.cacheDir, "litert")) }
+    val meaningService by lazy { MeaningService(modelFiles, indexStores, File(platform.cacheDir, "litert"), meaningGpu) }
     val meaningIndexer by lazy { MeaningIndexer(indexStores, meaningService, meaningProgress) }
     /** How far the page pictures of each project are read. */
     val pictureProgress by lazy { MeaningProgress() }
@@ -93,6 +98,14 @@ class AppContainer(val platform: Platform) {
     /** The model is there (just downloaded, or found at start): prepare the pages of all projects in the background (M3). */
     suspend fun onModelInstalled() {
         database.projects().ids().forEach { jobs.startPrepare(it) }
+    }
+
+    /** Forgets that the graphics card failed and frees both models, so they are loaded on it again when next needed. */
+    fun tryGpuAgain() {
+        meaningGpu.tryAgain(); answerGpu.tryAgain()
+        // Answer model first: closing it after the meaning model crashed the GPU driver (2026-12-19).
+        answerService.release()
+        meaningService.release()
     }
 
     /** Deletes the answer model. Engines 1 and 2 are not touched; projects on engine 3 or 4 go to engine 2 (acceptance test 10). */

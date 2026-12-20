@@ -34,5 +34,6 @@ class AndroidPlatform(context: Context) : Platform {
 private class PrefsStore(context: Context) : KeyValueStore {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
     override fun getBoolean(key: String): Boolean? = if (prefs.contains(key)) prefs.getBoolean(key, false) else null
-    override fun putBoolean(key: String, value: Boolean) { prefs.edit().putBoolean(key, value).apply() }
+    // commit, not apply: the graphics card mark (GpuChoice) must be on disk before the model library may stop the app.
+    override fun putBoolean(key: String, value: Boolean) { prefs.edit().putBoolean(key, value).commit() }
 }

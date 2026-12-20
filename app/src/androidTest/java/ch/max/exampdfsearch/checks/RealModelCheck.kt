@@ -32,19 +32,19 @@ class RealModelCheck {
         val pages = IndexStores(ctx.filesDir).get(1).pagesWithoutVectors(8)
         val passages = pages.flatMap { Passages.split(it.text) }
         Log.i("RealModel", "pages=${pages.size} passages=${passages.size} words=${passages.map { it.split(' ').size }}")
-        val e = LiteRtEmbedder(files.file, java.io.File(ctx.cacheDir, "litert-check"), useGpu = false)
+        val e = LiteRtEmbedder(files.file, java.io.File(ctx.cacheDir, "litert-check"), ch.max.exampdfsearch.meaning.GpuChoice.fixed(false, "meaning"))
         timed("query", 60) { e.embedQuery("why does the signal fold back").let { "dim ${it.size}" } }
         passages.forEachIndexed { i, p ->
             timed("single #$i (${p.split(' ').size} words)", 60) { runCatching { e.embedDocuments(listOf(p)).let { "dim ${it[0].size}" } }.getOrElse { "FAILED ${it.message?.take(120)}" } }
         }
         e.close()
-        val g = LiteRtEmbedder(files.file, java.io.File(ctx.cacheDir, "litert-check-gpu"), useGpu = true)
+        val g = LiteRtEmbedder(files.file, java.io.File(ctx.cacheDir, "litert-check-gpu"), ch.max.exampdfsearch.meaning.GpuChoice.fixed(true, "meaning"))
         timed("GPU query", 120) { runCatching { g.embedQuery("why does the signal fold back").let { "dim ${it.size}" } }.getOrElse { "FAILED ${it.message?.take(150)}" } }
         passages.take(6).forEachIndexed { i, p ->
             timed("GPU single #$i (${p.split(' ').size} words)", 120) { runCatching { g.embedDocuments(listOf(p)).let { "dim ${it[0].size}" } }.getOrElse { "FAILED ${it.message?.take(150)}" } }
         }
         timed("GPU batch of 8", 120) { runCatching { g.embedDocuments(passages.take(8)).let { "${it.size} vectors" } }.getOrElse { "FAILED ${it.message?.take(150)}" } }
         g.close()
-        timed("batch of ${passages.size}", 120) { runCatching { LiteRtEmbedder(files.file, java.io.File(ctx.cacheDir, "litert-check"), useGpu = false).embedDocuments(passages).let { "${it.size} vectors" } }.getOrElse { "FAILED ${it.message?.take(120)}" } }
+        timed("batch of ${passages.size}", 120) { runCatching { LiteRtEmbedder(files.file, java.io.File(ctx.cacheDir, "litert-check"), ch.max.exampdfsearch.meaning.GpuChoice.fixed(false, "meaning")).embedDocuments(passages).let { "${it.size} vectors" } }.getOrElse { "FAILED ${it.message?.take(120)}" } }
     }
 }

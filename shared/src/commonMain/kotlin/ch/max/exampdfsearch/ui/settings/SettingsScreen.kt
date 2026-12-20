@@ -75,6 +75,8 @@ fun SettingsScreen(
     onDownloadAnswerModel: () -> Unit,
     onPauseAnswerDownload: () -> Unit,
     onDeleteAnswerModel: () -> Unit,
+    gpuOff: Boolean = false,
+    onTryGpu: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val c = Theme.colors
@@ -111,6 +113,14 @@ fun SettingsScreen(
                 answerModelState, pictures, onDownloadAnswerModel, onPauseAnswerDownload, onDeleteAnswerModel,
                 prepareLabel = "Reading page pictures", readyText = "All page pictures are read.",
             )
+            if (gpuOff && (modelState.installed || answerModelState.installed)) {
+                // Desktop step 4: the graphics card failed once, so the models use the processor, also after a restart.
+                Text(
+                    "The models use the processor, because the graphics card did not work on this device. This is slower.",
+                    style = AppText.small, color = c.text,
+                )
+                AppButton("Try the graphics card again", onTryGpu, c.text, border = c.line, minHeight = 46.dp, horizontalPadding = 18.dp, style = AppText.body)
+            }
             Box(Modifier.height(8.dp))
             Heading("Synonym list")
             val lines = synonymText.lines().filter { it.isNotBlank() }

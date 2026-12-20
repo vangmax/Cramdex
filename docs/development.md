@@ -41,6 +41,13 @@ CRAMDEX_TEST_PDFS=$PWD/test-pdfs CRAMDEX_CHECK_HOME=/tmp/ui-home ./gradlew :desk
 CRAMDEX_PREPARE_HOME=/tmp/copy-of-data ./gradlew :desktopApp:test --tests '*PrepareCheck*'
 # Reads single page pictures with Gemma: PICTURE=<pdf id>:<page>, PICTURE_GPU=0 for the CPU.
 CRAMDEX_PREPARE_HOME=/tmp/copy-of-data PICTURE=38:9 ./gradlew :desktopApp:test --tests '*PictureCheck*'
+# The tablet's search test list on a prepared copy: engines 1, 2, 3, 3c (3 with the page check) and 4 (with timed
+# written answers). CRAMDEX_EVAL_CPU=1 runs the models on the CPU. Writes search_eval_<engine>_<gpu|cpu>.json.
+CRAMDEX_EVAL_HOME=/tmp/copy-of-data CRAMDEX_EVAL_ENGINES=1,2,3c,4 CRAMDEX_EVAL_OUT=/tmp/eval ./gradlew :desktopApp:test --tests '*SearchEvalCheck*'
+# The GPU-then-CPU rule with the real models: first with the GPU hidden, then visible (stop the daemon in between,
+# so the test JVM gets the new environment).
+./gradlew --stop; VK_ICD_FILENAMES=/nonexistent.json CRAMDEX_FALLBACK_HOME=/tmp/copy-of-data CRAMDEX_FALLBACK_STAGE=hidden ./gradlew :desktopApp:test --rerun --tests '*GpuFallbackCheck*'
+./gradlew --stop; CRAMDEX_FALLBACK_HOME=/tmp/copy-of-data CRAMDEX_FALLBACK_STAGE=visible ./gradlew :desktopApp:test --rerun --tests '*GpuFallbackCheck*'
 # Clicks through the real screens in a 1400 x 880 scene and saves screenshots (no window needed, works on Wayland).
 CRAMDEX_UI_HOME=/tmp/ui-home CRAMDEX_SHOTS=/tmp/shots ./gradlew :desktopApp:test --tests '*DesktopUiCheck*'
 ```
@@ -86,6 +93,10 @@ if P@5, R@20 and MRR do not get worse and the no-answer questions still show alm
 - PDFium returns U+FFFE for unknown glyphs, SQLite stores U+FFFD: compare page text with `Words.sameText`.
 - Close the answer model before the meaning model, never the other way round (GPU driver crash).
 - Never give LiteRT-LM text with characters outside the BMP (math letters, emoji): the desktop library calls abort(). Use `ModelInput.clean`.
+- Gradle does not see environment variables as a change: a check run again with other `CRAMDEX_*` values is skipped
+  as up to date. Use `--rerun` (only that task), and read the output in `desktopApp/build/test-results/test/*.xml`.
+- A copy of a data folder may link `models` to the real one. Never delete such a copy with a recursive delete that
+  follows links (Kotlin's `deleteRecursively`); remove the link first.
 - A native abort leaves no Java trace. Run the check with plain `java` (classpath from `./gradlew :desktopApp:printTestClasspath`) under `gdb` to see where it stops.
 - Both models loaded together use about 4 GB. The answer service checks free memory before it loads.
 - Do not send the Back or Search key over adb while the app is open: it opens the browser.

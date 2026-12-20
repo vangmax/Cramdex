@@ -17,7 +17,8 @@ room {
 kotlin {
     android {
         namespace = "ch.max.exampdfsearch.shared"
-        compileSdk = 37
+        // 37.1 like the app: Compose 1.13 needs it (checkAndroidMainAarMetadata).
+        compileSdk { version = release(37) { minorApiLevel = 1 } }
         minSdk = 33
         // Compose resources (the app font) must be packed into the app.
         androidResources { enable = true }

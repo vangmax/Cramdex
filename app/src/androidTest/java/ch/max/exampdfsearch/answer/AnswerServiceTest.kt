@@ -37,7 +37,7 @@ class AnswerServiceTest {
     private fun install() { files.ensureDir(); files.file.writeBytes(ByteArray(10)) }
 
     private fun service(free: () -> Long = { Long.MAX_VALUE }, others: () -> Unit = {}, create: (File, File) -> AnswerWriter = { _, _ -> FakeWriter() }) =
-        AnswerService(files, File(dir, "cache"), free, others, create)
+        AnswerService(files, File(dir, "cache"), free, others, createWriter = create)
 
     @Test fun withoutTheModelItIsUnavailable() {
         val e = assertThrows(AnswerUnavailable::class.java) { service().writer() }

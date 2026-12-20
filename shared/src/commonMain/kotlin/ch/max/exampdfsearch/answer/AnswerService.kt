@@ -18,6 +18,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
+import ch.max.exampdfsearch.meaning.GpuChoice
 import ch.max.exampdfsearch.quietly
 
 /** Why the written answer cannot be made now. The message is shown to the owner (R6). */
@@ -47,10 +48,12 @@ interface AnswerWriter : AutoCloseable {
  * Gemma 4 E2B through LiteRT-LM. On the Tab S9 the GPU needed 12 s to load, 1 to 3 s to the first word and 2 to 4 s for
  * a whole answer; the CPU needed 10 s to the first word (docs/measurements/answer-model-test.md). If the GPU fails it uses the CPU.
  * It is loaded with its picture part (vision on the GPU), so it can also read page pictures (search fix step 3); if that
- * fails it is loaded without it. Only one conversation runs at a time ([turn]): an answer waits for a picture and the
+ * fails it is loaded without it. On the processor the picture part runs on the processor too (a PC without a working
+ * graphics card, desktop step 4). [gpu] remembers a failed graphics card across starts. Only one conversation runs at a time ([turn]): an answer waits for a picture and the
  * other way round, and the model is only closed between them.
  */
-class LiteRtAnswerWriter(private val modelFile: File, private val cacheDir: File, private var useGpu: Boolean = true) : AnswerWriter {
+class LiteRtAnswerWriter(private val modelFile: File, private val cacheDir: File, private val gpu: GpuChoice? = null) : AnswerWriter {
+    private var useGpu: Boolean = gpu?.useGpu ?: true
     private var engine: Engine? = null
     private var vision = true
     private val turn = Mutex()
@@ -58,30 +61,36 @@ class LiteRtAnswerWriter(private val modelFile: File, private val cacheDir: File
     @Synchronized
     private fun engine(): Engine = engine ?: run {
         cacheDir.mkdirs()
-        fun create(gpu: Boolean, withVision: Boolean) = Engine(
-            EngineConfig(
-                modelFile.absolutePath, if (gpu) Backend.GPU() else Backend.CPU(), if (withVision) Backend.GPU() else null, null,
-                AnswerModel.CONTEXT_TOKENS, if (withVision) 1 else null, cacheDir.absolutePath,
-            ),
-        ).also { it.initialize() }
+        fun create(onGpu: Boolean, withVision: Boolean): Engine {
+            val backend = { if (onGpu) Backend.GPU() else Backend.CPU() }
+            val engine = Engine(
+                EngineConfig(
+                    modelFile.absolutePath, backend(), if (withVision) backend() else null, null,
+                    AnswerModel.CONTEXT_TOKENS, if (withVision) 1 else null, cacheDir.absolutePath,
+                ),
+            )
+            if (onGpu && gpu != null) gpu.loading { engine.initialize() } else engine.initialize()
+            return engine
+        }
         val t = System.nanoTime()
-        // Try: with pictures on the chosen backend, then without pictures, then on the CPU without pictures.
+        // Try: with pictures on the chosen backend, then without pictures, then the same on the CPU.
         var e: Engine? = null
         var last: Throwable? = null
         val tries = buildList {
-            if (vision) add(useGpu to true)
-            add(useGpu to false)
-            if (useGpu) add(false to false)
+            if (useGpu) { if (vision) add(true to true); add(true to false) }
+            if (vision) add(false to true)
+            add(false to false)
         }
-        for ((gpu, withVision) in tries) {
+        for ((onGpu, withVision) in tries) {
             try {
-                e = create(gpu, withVision); useGpu = gpu; vision = withVision; break
+                e = create(onGpu, withVision); useGpu = onGpu; vision = withVision; break
             } catch (t: Throwable) {
-                AppLog.w("Answer", "loading failed (gpu=$gpu, pictures=$withVision): ${t.message?.take(100)}")
+                AppLog.w("Answer", "loading failed (gpu=$onGpu, pictures=$withVision): ${t.message?.take(100)}")
                 last = t
             }
         }
         if (e == null) throw last ?: IllegalStateException("model not loaded")
+        if (!useGpu) gpu?.failed()
         AppLog.i("Answer", "model loaded on the ${if (useGpu) "GPU" else "CPU"} (pictures: $vision) in ${(System.nanoTime() - t) / 1_000_000} ms")
         engine = e
         e
@@ -171,7 +180,9 @@ class AnswerService(
     private val freeMemory: () -> Long,
     /** Frees other models (the meaning model) when memory is low. */
     private val freeOthers: () -> Unit,
-    private val createWriter: (File, File) -> AnswerWriter = { model, cache -> LiteRtAnswerWriter(model, cache) },
+    /** Remembers a failed graphics card across starts. */
+    private val gpu: GpuChoice? = null,
+    private val createWriter: (File, File) -> AnswerWriter = { model, cache -> LiteRtAnswerWriter(model, cache, gpu) },
 ) {
     private var writer: AnswerWriter? = null
 

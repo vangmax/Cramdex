@@ -52,6 +52,7 @@ dependencies {
     implementation(variantOf(libs.bytedeco.javacpp) { classifier(javacppPlatform) })
     testImplementation(libs.junit)
     testImplementation(compose.desktop.uiTestJUnit4)
+    testImplementation(libs.kotlinx.serialization.json)
 }
 
 /** PDFium build and Tesseract language data (the fast English and German models). */

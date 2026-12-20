@@ -29,7 +29,7 @@ class PictureCheck {
             "4" -> { app.meaningService.search(1, "zero IF receiver mixer", null); app.meaningService.release(); println("meaning search, then freed") }
             "2" -> { app.meaningService.warmUp(); app.meaningService.release(); println("meaning model loaded and freed first") }
         }
-        val writer = LiteRtAnswerWriter(app.answerModelFiles.file, File(app.platform.cacheDir, "picture-check"), useGpu = gpu)
+        val writer = LiteRtAnswerWriter(app.answerModelFiles.file, File(app.platform.cacheDir, "picture-check"), ch.max.exampdfsearch.meaning.GpuChoice.fixed(gpu, "answer"))
         System.getenv("PROMPT_ONLY")?.let { text ->
             println("text prompt: $text"); System.out.flush()
             println("  reply: ${writer.complete("Repeat exactly: $text", 30).replace('\n', ' ')}")

@@ -20,6 +20,12 @@
   system file dialogs and engines 1 and 2. On a Linux PC, 53 PDFs (936 pages, 192 read by OCR) are ready in 87 s.
 - On the PC a right click on a project in the menu shows "Rename" and "Delete", like a long press on the tablet.
   It also works with a mouse on the tablet.
+- Step 4: engines 3 and 4 on the PC. Each model tries the graphics card first and uses the processor when it fails;
+  the choice is kept after a restart (`GpuChoice`), also when the model library stops the app while loading on the
+  graphics card. Settings then says so and offers "Try the graphics card again". The answer model now reads page
+  pictures on the processor too. On the Linux PC (Radeon 680M) the search quality matches the tablet on the GPU and
+  on the CPU (`docs/measurements/desktop-engines.md`).
+- The shared module compiles against Android API 37.1 like the app (Compose 1.13 needs it).
 
 ### Fixed
 - The app stopped (abort inside LiteRT-LM, on the GPU and the CPU) when a prompt held a character outside Unicode's

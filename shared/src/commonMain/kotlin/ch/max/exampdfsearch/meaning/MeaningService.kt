@@ -16,7 +16,9 @@ class MeaningService(
     private val files: ModelFiles,
     private val stores: IndexStores,
     private val cacheDir: File,
-    private val createEmbedder: (File, File) -> TextEmbedder = { model, cache -> LiteRtEmbedder(model, cache) },
+    /** Remembers a failed graphics card across starts. */
+    private val gpu: GpuChoice? = null,
+    private val createEmbedder: (File, File) -> TextEmbedder = { model, cache -> LiteRtEmbedder(model, cache, gpu) },
 ) {
     private var embedder: TextEmbedder? = null
 
