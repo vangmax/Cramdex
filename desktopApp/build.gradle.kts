@@ -111,4 +111,16 @@ compose.desktop {
 tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(fetchNative) }
 
 // The tests find PDFium and the OCR data in appResources/.
-tasks.test { workingDir = projectDir; jvmArgs("--enable-native-access=ALL-UNNAMED"); dependsOn(fetchNative) }
+tasks.test {
+    workingDir = projectDir
+    jvmArgs("--enable-native-access=ALL-UNNAMED", "-Xmx6g")
+    dependsOn(fetchNative)
+    // Native log lines of the checks go straight to the terminal.
+    testLogging { showStandardStreams = true }
+}
+
+// Prints the test classpath, to run a check with plain `java` (native crash messages are then not lost).
+tasks.register("printTestClasspath") {
+    val cp = sourceSets["test"].runtimeClasspath
+    doLast { println(cp.asPath) }
+}

@@ -19,6 +19,12 @@
   tablet. New `desktopApp/` module: the same app in a desktop window on Linux and Windows, with PDFium, Tesseract OCR,
   system file dialogs and engines 1 and 2. On a Linux PC, 53 PDFs (936 pages, 192 read by OCR) are ready in 87 s.
 
+### Fixed
+- The app stopped (abort inside LiteRT-LM, on the GPU and the CPU) when a prompt held a character outside Unicode's
+  basic plane, for example the math letters `𝑥 𝜔` of a formula on a slide, or an emoji in a question. Text for the
+  models now goes through `ModelInput.clean`: math letters become plain letters, other such characters are left out.
+  Found on the desktop (12 ZeroIF LowIF, page 9); the fix is in the shared code, so it covers the tablet too.
+
 ## 0.1 (development builds, December 2026)
 
 Everything below was built in phases and tested on a Galaxy Tab S9.

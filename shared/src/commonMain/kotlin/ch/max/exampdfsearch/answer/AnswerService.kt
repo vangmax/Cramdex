@@ -92,7 +92,7 @@ class LiteRtAnswerWriter(private val modelFile: File, private val cacheDir: File
             engine().createConversation(ConversationConfig(samplerConfig = SamplerConfig(1, 1.0, 0.0, 0), maxOutputToken = maxTokens))
         }
         try {
-            conversation.sendMessage(Message.user(prompt)).toString()
+            conversation.sendMessage(Message.user(ModelInput.clean(prompt))).toString()
         } finally {
             quietly { conversation.close() }
         }
@@ -105,7 +105,7 @@ class LiteRtAnswerWriter(private val modelFile: File, private val cacheDir: File
             e.createConversation(ConversationConfig(samplerConfig = SamplerConfig(1, 1.0, 0.0, 0), maxOutputToken = maxTokens))
         }
         try {
-            conversation.sendMessage(Message.user(Contents.of(Content.ImageBytes(png), Content.Text(prompt)))).toString()
+            conversation.sendMessage(Message.user(Contents.of(Content.ImageBytes(png), Content.Text(ModelInput.clean(prompt))))).toString()
         } finally {
             quietly { conversation.close() }
         }
@@ -127,7 +127,7 @@ class LiteRtAnswerWriter(private val modelFile: File, private val cacheDir: File
         val started = System.nanoTime()
         var first = 0L
         conversation.sendMessageAsync(
-            Message.user(prompt),
+            Message.user(ModelInput.clean(prompt)),
             object : MessageCallback {
                 override fun onMessage(message: Message) {
                     if (first == 0L) first = System.nanoTime()

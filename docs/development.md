@@ -37,6 +37,10 @@ Two checks run only when asked, on the PC:
 ```bash
 # Imports a folder like the app does and searches with engines 1 and 2; prints times.
 CRAMDEX_TEST_PDFS=$PWD/test-pdfs CRAMDEX_CHECK_HOME=/tmp/ui-home ./gradlew :desktopApp:test --tests '*RealImportCheck*'
+# Prepares a data folder (meaning data, page pictures; CRAMDEX_SYNONYMS=1 also the synonym list) on this PC's GPU.
+CRAMDEX_PREPARE_HOME=/tmp/copy-of-data ./gradlew :desktopApp:test --tests '*PrepareCheck*'
+# Reads single page pictures with Gemma: PICTURE=<pdf id>:<page>, PICTURE_GPU=0 for the CPU.
+CRAMDEX_PREPARE_HOME=/tmp/copy-of-data PICTURE=38:9 ./gradlew :desktopApp:test --tests '*PictureCheck*'
 # Clicks through the real screens in a 1400 x 880 scene and saves screenshots (no window needed, works on Wayland).
 CRAMDEX_UI_HOME=/tmp/ui-home CRAMDEX_SHOTS=/tmp/shots ./gradlew :desktopApp:test --tests '*DesktopUiCheck*'
 ```
@@ -81,6 +85,8 @@ if P@5, R@20 and MRR do not get worse and the no-answer questions still show alm
   `app/schemas/` (exported by the build). The search index (`index.db`) changes itself on open (`IndexStore`).
 - PDFium returns U+FFFE for unknown glyphs, SQLite stores U+FFFD: compare page text with `Words.sameText`.
 - Close the answer model before the meaning model, never the other way round (GPU driver crash).
+- Never give LiteRT-LM text with characters outside the BMP (math letters, emoji): it calls abort(). Use `ModelInput.clean`.
+- A native abort leaves no Java trace. Run the check with plain `java` (classpath from `./gradlew :desktopApp:printTestClasspath`) under `gdb` to see where it stops.
 - Both models loaded together use about 4 GB. The answer service checks free memory before it loads.
 - Do not send the Back or Search key over adb while the app is open: it opens the browser.
 - Errors in clean-up steps (closing files, models, rollbacks) are ignored with `quietly { }`.

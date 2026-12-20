@@ -1,6 +1,7 @@
 package ch.max.exampdfsearch.meaning
 
 import ch.max.exampdfsearch.AppLog
+import ch.max.exampdfsearch.answer.ModelInput
 import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.EmbeddingEngine
 import com.google.ai.edge.litertlm.EmbeddingEngineConfig
@@ -65,6 +66,7 @@ class LiteRtEmbedder(
     }
 
     override fun embedDocuments(texts: List<String>): List<FloatArray> =
+        // Page passages go in as they are: the meaning model reads math letters without trouble (all 936 pages, 2026-12-20).
         texts.chunked(BATCH).flatMap { chunk ->
             val inputs = chunk.map { listOf<InputData>(InputData.Text(MeaningModel.DOCUMENT_PREFIX + it.trim())) }
             val t = System.nanoTime()
@@ -73,7 +75,7 @@ class LiteRtEmbedder(
         }
 
     override fun embedQuery(text: String): FloatArray =
-        VectorMath.normalised(guarded { it.computeEmbedding(listOf<InputData>(InputData.Text(MeaningModel.QUERY_PREFIX + text.trim())), options) }.embedding)
+        VectorMath.normalised(guarded { it.computeEmbedding(listOf<InputData>(InputData.Text(ModelInput.clean(MeaningModel.QUERY_PREFIX + text.trim()))), options) }.embedding)
 
     @Synchronized
     override fun close() {
