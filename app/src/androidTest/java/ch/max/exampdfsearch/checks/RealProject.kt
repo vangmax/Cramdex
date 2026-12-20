@@ -1,5 +1,6 @@
 package ch.max.exampdfsearch.checks
 
+import androidx.test.platform.app.InstrumentationRegistry
 import ch.max.exampdfsearch.data.create
 import androidx.room.useReaderConnection
 import ch.max.exampdfsearch.meaning.*
@@ -23,7 +24,16 @@ class RealProject(ctx: Context, val projectId: Long = 1) {
     val stores = IndexStores(ctx.filesDir)
     val store = stores.get(projectId)
 
-    /** pdfId to original file name, and pdfId to label position (null without label). */
+    /**
+     * The repository uses neutral names for the owner's PDFs (test list, docs). The git-ignored asset
+     * private_pdf_names.json maps each real file name to its neutral name; without it the real names are used.
+     */
+    private val neutral: Map<String, String> = runCatching {
+        val o = org.json.JSONObject(InstrumentationRegistry.getInstrumentation().context.assets.open("private_pdf_names.json").bufferedReader().readText())
+        o.keys().asSequence().associateWith { o.getString(it) }
+    }.getOrDefault(emptyMap())
+
+    /** pdfId to original file name (neutral, see above), and pdfId to label position (null without label). */
     val names = HashMap<Long, String>()
     val labelPos = HashMap<Long, Int?>()
 
@@ -35,7 +45,7 @@ class RealProject(ctx: Context, val projectId: Long = 1) {
                     "SELECT p.id, p.originalName, l.position FROM pdf_files p LEFT JOIN labels l ON l.id = p.labelId WHERE p.projectId = $projectId",
                 ) { st ->
                     while (st.step()) {
-                        names[st.getLong(0)] = st.getText(1)
+                        names[st.getLong(0)] = neutral[st.getText(1)] ?: st.getText(1)
                         labelPos[st.getLong(0)] = if (st.isNull(2)) null else st.getInt(2)
                     }
                 }

@@ -92,11 +92,16 @@ def norm(t):
     t = re.sub(r"\s+", " ", t).strip()
     return re.sub(r"\s*\d{1,3}$", "", t)  # slide numbers at the end differ between copies
 
+# The repository uses neutral PDF names. This git-ignored file maps the real file names to them.
+PRIVATE = os.path.join(os.path.dirname(os.path.abspath(OUT)), "private_pdf_names.json")
+NEUTRAL = json.load(open(PRIVATE)) if os.path.isfile(PRIVATE) else {}
+
 texts, files = {}, {}
 for root, _, fs in os.walk(PDF_DIR):
-    for f in fs:
-        if not f.endswith(".pdf"): continue
-        files[f] = os.path.join(root, f)
+    for real in fs:
+        if not real.endswith(".pdf"): continue
+        f = NEUTRAL.get(real, real)
+        files[f] = os.path.join(root, real)
         for p in range(1, pages_of(files[f]) + 1):
             t = subprocess.run(["pdftotext", "-f", str(p), "-l", str(p), files[f], "-"], capture_output=True, text=True).stdout
             texts[(f, p)] = norm(t)

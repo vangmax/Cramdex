@@ -9,8 +9,9 @@ local.properties
 .externalNativeBuild/
 .cxx/
 
-# Owner test PDFs (private)
+# Owner test PDFs (private) and the list that maps their real file names to the neutral names in the repository
 test-pdfs/
+app/src/androidTest/assets/private_pdf_names.json
 
 # Models (downloaded at runtime)
 *.litertlm

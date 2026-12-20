@@ -56,11 +56,14 @@ class SearchEvalCheck {
         val projectId = runBlocking { app.database.projects().ids().first() }
         val names = HashMap<Long, String>()
         val labelPos = HashMap<Long, Int?>()
+        // Real file names to the neutral names of the test list (git-ignored; without it the real names are used).
+        val neutral = File("../app/src/androidTest/assets/private_pdf_names.json").takeIf { it.isFile }
+            ?.let { f -> Json.parseToJsonElement(f.readText()).jsonObject.mapValues { it.value.jsonPrimitive.content } } ?: emptyMap()
         runBlocking {
             app.database.useReaderConnection { c ->
                 c.usePrepared("SELECT p.id, p.originalName, l.position FROM pdf_files p LEFT JOIN labels l ON l.id = p.labelId WHERE p.projectId = $projectId") { st ->
                     while (st.step()) {
-                        names[st.getLong(0)] = st.getText(1)
+                        names[st.getLong(0)] = neutral[st.getText(1)] ?: st.getText(1)
                         labelPos[st.getLong(0)] = if (st.isNull(2)) null else st.getInt(2)
                     }
                 }
