@@ -106,7 +106,8 @@ compose.desktop {
         jvmArgs += listOf("--enable-native-access=ALL-UNNAMED", "-Xmx6g", "--add-opens=java.desktop/sun.awt.X11=ALL-UNNAMED")
         nativeDistributions {
             appResourcesRootDir.set(appResources)
-            targetFormats(TargetFormat.Msi, TargetFormat.Deb, TargetFormat.Dmg, TargetFormat.AppImage)
+            // The AppImage is made from createDistributable by the release workflow (appimagetool).
+            targetFormats(TargetFormat.Msi, TargetFormat.Deb, TargetFormat.Dmg)
             packageName = "Cramdex"
             packageVersion = providers.gradleProperty("appVersion").get() // gradle.properties, shared with Android
             description = "Search your own lecture PDFs during an exam, offline."

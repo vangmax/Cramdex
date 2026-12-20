@@ -156,7 +156,7 @@ To release:
 |---|---|---|
 | Android APK | ubuntu-24.04 | arm64 only; signed with the release key |
 | Windows `.msi` | windows-2025 | per-user install, fixed `upgradeUuid` (never change it), not signed |
-| Linux `.deb`, AppImage | ubuntu-22.04 | the older system gives the .deb dependency names that also exist on newer ones |
+| Linux `.deb`, AppImage | ubuntu-22.04 | the older system gives the .deb dependency names that also exist on newer ones; the AppImage is `createDistributable` packed by appimagetool (not in the same Gradle call as `packageDeb`) |
 | macOS `.dmg` | macos-15 | Apple silicon only (LiteRT-LM has no Intel Mac library), not signed |
 
 **Android release key.** `~/Cramdex-release-key/` on the owner's PC (keystore, password, base64 copy), never in the
