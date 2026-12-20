@@ -4,9 +4,10 @@ import java.text.Normalizer
 
 /**
  * Makes text safe for LiteRT-LM. A character outside the Basic Multilingual Plane (for example the math letters
- * `𝑥 𝜔` that PDFs use for formulas, or an emoji) stops the whole app with abort() inside the library, on the GPU and
- * on the CPU (found 2026-12-20 on a lecture slide). Math letters become plain ones (`𝑥` -> `x`, `𝜔` -> `ω`);
- * every other such character is left out.
+ * `𝑥 𝜔` that PDFs use for formulas, or an emoji) stops the whole desktop app with abort() inside `litertlm-jvm`, on
+ * the GPU and on the CPU (found 2026-12-20 on a lecture slide). The Android library reads them (ModelInputCheck), but
+ * the same cleaning runs there, so both platforms give the model the same text. Math letters become plain ones
+ * (`𝑥` -> `x`, `𝜔` -> `ω`); every other such character is left out.
  */
 object ModelInput {
     fun clean(text: String): String {

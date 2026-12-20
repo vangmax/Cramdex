@@ -85,7 +85,7 @@ if P@5, R@20 and MRR do not get worse and the no-answer questions still show alm
   `app/schemas/` (exported by the build). The search index (`index.db`) changes itself on open (`IndexStore`).
 - PDFium returns U+FFFE for unknown glyphs, SQLite stores U+FFFD: compare page text with `Words.sameText`.
 - Close the answer model before the meaning model, never the other way round (GPU driver crash).
-- Never give LiteRT-LM text with characters outside the BMP (math letters, emoji): it calls abort(). Use `ModelInput.clean`.
+- Never give LiteRT-LM text with characters outside the BMP (math letters, emoji): the desktop library calls abort(). Use `ModelInput.clean`.
 - A native abort leaves no Java trace. Run the check with plain `java` (classpath from `./gradlew :desktopApp:printTestClasspath`) under `gdb` to see where it stops.
 - Both models loaded together use about 4 GB. The answer service checks free memory before it loads.
 - Do not send the Back or Search key over adb while the app is open: it opens the browser.
