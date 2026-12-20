@@ -31,6 +31,8 @@ through `AppLog`. Android sends it to logcat with the same tags as before (`Andr
 
 Page pictures are Compose `ImageBitmap`s on both platforms (`toPng()` and `release()` are `expect` functions).
 The worker classes on Android keep their old names, because WorkManager stores them with saved jobs.
+Every long press in the shared screens also reacts to a right click (`ui/components/RightClick.kt`,
+`Modifier.onRightClick`), so the PC needs no extra menu. Today that is the project row in the menu (Rename, Delete).
 
 ## Packages
 

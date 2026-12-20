@@ -35,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ch.max.exampdfsearch.ui.components.AppButton
 import ch.max.exampdfsearch.ui.components.NameBox
+import ch.max.exampdfsearch.ui.components.onRightClick
 import ch.max.exampdfsearch.ui.theme.AppText
 import ch.max.exampdfsearch.ui.theme.Theme
 
@@ -131,7 +132,7 @@ private fun SectionTitle(text: String) {
     Text(text, style = AppText.small.copy(fontWeight = FontWeight.Bold), color = Theme.colors.soft, modifier = Modifier.padding(horizontal = 8.dp, vertical = 0.dp).padding(bottom = 4.dp))
 }
 
-/** One project (P1): tap opens it, long press shows "Rename" and "Delete" (owner's wish 2026-12-19). */
+/** One project (P1): tap opens it, long press (or a right click on the PC) shows "Rename" and "Delete" (owner's wish 2026-12-19). */
 @Composable
 private fun ProjectRow(text: String, current: Boolean, onClick: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit) {
     val c = Theme.colors
@@ -141,6 +142,7 @@ private fun ProjectRow(text: String, current: Boolean, onClick: () -> Unit, onRe
         Box(
             Modifier.fillMaxWidth().defaultMinSize(minHeight = 44.dp).clip(RoundedCornerShape(8.dp))
                 .background(if (current) c.pick else androidx.compose.ui.graphics.Color.Transparent)
+                .onRightClick { menuOpen = true }
                 .combinedClickable(
                     role = Role.Button,
                     onLongClickLabel = "Rename or delete",

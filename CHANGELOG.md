@@ -18,6 +18,8 @@
   `shared/`, behind small platform interfaces. Android keeps its WorkManager job names, so nothing changes on the
   tablet. New `desktopApp/` module: the same app in a desktop window on Linux and Windows, with PDFium, Tesseract OCR,
   system file dialogs and engines 1 and 2. On a Linux PC, 53 PDFs (936 pages, 192 read by OCR) are ready in 87 s.
+- On the PC a right click on a project in the menu shows "Rename" and "Delete", like a long press on the tablet.
+  It also works with a mouse on the tablet.
 
 ### Fixed
 - The app stopped (abort inside LiteRT-LM, on the GPU and the CPU) when a prompt held a character outside Unicode's
