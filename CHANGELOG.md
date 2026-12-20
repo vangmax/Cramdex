@@ -7,6 +7,8 @@
   `.msi`, the Linux `.deb` and AppImage, and the macOS `.dmg` (Apple silicon). A tag `v<version>` makes the release
   for Android, Windows and Linux and a separate macOS pre-release, all with the same version number.
 - Android release key (new, outside the repository); the release APK cannot replace a debug install.
+- The repository moved to github.com (public). Its history was rewritten without the school email and with neutral
+  names for the owner's PDFs; a private, git-ignored list maps them for the checks.
 - Desktop packages: menu entry and shortcut, Windows install without administrator rights, licence, and the Java
   modules from `suggestRuntimeModules`. The Linux window class is now `cramdex-Cramdex`, the name of the .deb's launcher
   file, so the icon also shows for the installed app.

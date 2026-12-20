@@ -103,6 +103,15 @@ The search test list (`app/src/androidTest/assets/search_test_list.json`) is gen
 How it is scored is in [measurements/search-test-list.md](measurements/search-test-list.md). Keep a search change only
 if P@5, R@20 and MRR do not get worse and the no-answer questions still show almost no pages.
 
+## Private names
+
+The owner's PDFs never go into the repository (`test-pdfs/` is git-ignored). Where the repository needs their names
+(the search test list, measurement notes, tests), it uses neutral ones ("Course_Week6-7.pdf", "Lecturer 2026 09").
+`app/src/androidTest/assets/private_pdf_names.json` (git-ignored) maps each real file name to its neutral name; the
+tablet and desktop checks and `tools/searchtest/make_test_list.py` use it, so they still work with the real PDFs.
+Do not write real PDF names, people's names or a personal email into the repository; commits use
+`vangmax@users.noreply.github.com`.
+
 ## Test PDFs
 
 `test-pdfs/` holds the owner's course PDFs. It is git-ignored and must never be committed. A copy is on the tablet in
@@ -131,15 +140,15 @@ if P@5, R@20 and MRR do not get worse and the no-answer questions still show alm
 
 ## Releases
 
-GitHub Actions on github.com builds all packages (`.github/workflows/release.yml`); github.zhaw.ch has no build
-machines for it. The repository is on both: `origin` (github.zhaw.ch) and `github` (github.com). Every push of `main`
-to `github` runs the tests and builds every package as a trial (Actions → the run → Artifacts).
+The repository is public on github.com (`origin`, github.com/vangmax/Cramdex), and GitHub Actions there builds all
+packages (`.github/workflows/release.yml`). The first copy on the school's GitHub server (remote `zhaw`) is no longer
+updated. Every push of `main` runs the tests and builds every package as a trial (Actions → the run → Artifacts).
 
 To release:
 
-1. Set `appVersion` in `gradle.properties`, add the version to `CHANGELOG.md`, commit, and push to both remotes.
+1. Set `appVersion` in `gradle.properties`, add the version to `CHANGELOG.md`, commit, and push.
 2. Wait until the trial build of that commit is green.
-3. `git tag v1.2.3 && git push github v1.2.3`. The workflow checks that the tag matches `appVersion`, then makes
+3. `git tag v1.2.3 && git push origin v1.2.3`. The workflow checks that the tag matches `appVersion`, then makes
    the release "Cramdex 1.2.3" (APK, `.msi`, `.deb`, AppImage, `SHA256SUMS.txt`, notes from `.github/release-notes.md`)
    and the pre-release "Cramdex 1.2.3 for macOS (not tested)" (`.dmg`, tag `v1.2.3-macos`).
 
