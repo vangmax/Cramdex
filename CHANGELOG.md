@@ -31,7 +31,8 @@
   PDFs" puts the folders above the PDFs and Settings uses one column. The tablet looks as before.
 - Step 6: app icon from design 1 "C-lens": Android adaptive icon (with a themed one-colour layer), the desktop window
   icon, and `.png`/`.ico`/`.icns` for the Linux, Windows and macOS packages. All made from `branding/cramdex-icon.svg`
-  by `tools/icon/make_icons.py`.
+  by `tools/icon/make_icons.py`. On Linux the window class is `cramdex` and `./gradlew :desktopApp:installLinuxLauncher`
+  installs a launcher, so GNOME shows the icon.
 - Texts on the desktop say "computer" and "Click" instead of "tablet" and "Tap". The top bar says "Cramdex" (not the
   old name) when no project is open.
 

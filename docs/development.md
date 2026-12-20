@@ -27,6 +27,7 @@ Needs JDK 22 or newer (Android Studio's JDK 25 works). The Android SDK is not ne
 ./gradlew :desktopApp:run          # downloads PDFium and the OCR data once (fetchNative), then opens the window
 ./gradlew :desktopApp:test         # PDFium and Tesseract tests
 CRAMDEX_HOME=/tmp/cramdex-test ./gradlew :desktopApp:run   # with an empty data folder
+./gradlew :desktopApp:installLinuxLauncher   # Linux, once: "Cramdex" in the app overview and its icon on the window
 ```
 
 `fetchNative` puts PDFium (pdfium-binaries `chromium/8206`, for this system) and `eng`/`deu` tessdata_fast into
@@ -66,7 +67,14 @@ It writes the Android adaptive icon (`app/src/main/res/mipmap-*`, with a one-col
 background colour in `values/ic_launcher_background.xml`), `desktopApp/icons/cramdex.png|.ico|.icns` for the packages
 and `desktopApp/src/main/resources/cramdex-icon.png` for the window. The results are committed, so builds need neither
 tool. The SVG keeps two groups, `background` and `foreground`, on the 108 x 108 grid of an adaptive icon; its comment
-lists the rules for a new design. On the tablet the launcher may show the old icon until it refreshes its cache.
+lists the rules for a new design.
+
+- Tablet: Samsung's launcher keeps the old icon after an update. `adb -s <tablet> shell am force-stop
+  com.sec.android.app.launcher` (or a restart) makes it load the new one.
+- Linux (GNOME, KDE): the desktop takes a window's icon from a launcher file whose `StartupWMClass` matches the window
+  class. `Main.kt` names the class `cramdex` (needs `--add-opens java.desktop/sun.awt.X11`), and
+  `./gradlew :desktopApp:installLinuxLauncher` installs `~/.local/share/applications/cramdex-dev.desktop` and the icon.
+  Run it again after changing the icon.
 
 ## Tests on the tablet
 

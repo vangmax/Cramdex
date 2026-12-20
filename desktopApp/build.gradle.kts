@@ -98,7 +98,8 @@ val fetchNative by tasks.registering {
 compose.desktop {
     application {
         mainClass = "ch.max.exampdfsearch.desktop.MainKt"
-        jvmArgs += listOf("--enable-native-access=ALL-UNNAMED", "-Xmx6g")
+        // add-opens: the app names its window class on Linux, so the desktop shows its icon (Main.kt).
+        jvmArgs += listOf("--enable-native-access=ALL-UNNAMED", "-Xmx6g", "--add-opens=java.desktop/sun.awt.X11=ALL-UNNAMED")
         nativeDistributions {
             appResourcesRootDir.set(appResources)
             targetFormats(TargetFormat.Msi, TargetFormat.Deb, TargetFormat.Dmg)
@@ -128,4 +129,39 @@ tasks.test {
 tasks.register("printTestClasspath") {
     val cp = sourceSets["test"].runtimeClasspath
     doLast { println(cp.asPath) }
+}
+
+// Linux, when running with Gradle: installs a launcher file and the icon in the user's folder, so GNOME and KDE show the
+// Cramdex icon for the window (it matches StartupWMClass to the window class set in Main.kt) and list "Cramdex" in the
+// app overview. The .deb package brings its own. Remove with: rm ~/.local/share/applications/cramdex-dev.desktop
+// ~/.local/share/icons/hicolor/512x512/apps/cramdex.png
+tasks.register("installLinuxLauncher") {
+    group = "distribution"
+    description = "Linux: installs a launcher with the Cramdex icon for ./gradlew :desktopApp:run."
+    val icon = project.file("icons/cramdex.png")
+    val root = rootProject.projectDir
+    doLast {
+        val home = File(System.getProperty("user.home"), ".local/share")
+        val iconTarget = File(home, "icons/hicolor/512x512/apps/cramdex.png")
+        iconTarget.parentFile.mkdirs()
+        icon.copyTo(iconTarget, overwrite = true)
+        val desktop = File(home, "applications/cramdex-dev.desktop")
+        desktop.parentFile.mkdirs()
+        val javaHome = System.getProperty("java.home")
+        desktop.writeText(
+            """
+            [Desktop Entry]
+            Type=Application
+            Name=Cramdex
+            Comment=Search your exam PDFs
+            Icon=cramdex
+            Exec=env "JAVA_HOME=$javaHome" "${root.absolutePath}/gradlew" -q -p "${root.absolutePath}" :desktopApp:run
+            Path=${root.absolutePath}
+            Terminal=false
+            Categories=Education;
+            StartupWMClass=cramdex
+            """.trimIndent() + "\n",
+        )
+        println("Installed ${desktop.path} and ${iconTarget.path}")
+    }
 }

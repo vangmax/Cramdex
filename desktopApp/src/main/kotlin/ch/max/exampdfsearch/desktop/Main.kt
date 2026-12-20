@@ -25,6 +25,7 @@ private val appIcon: Painter? = Thread.currentThread().contextClassLoader.getRes
 /** Cramdex on Windows, Linux and macOS. The screens and services are the same as on the tablet. */
 fun main() {
     AppLog.sink = ConsoleLogSink
+    nameLinuxWindowClass()
     val container = AppContainer(DesktopPlatform())
     container.start()
     application {
@@ -38,6 +39,24 @@ fun main() {
         }
     }
 }
+
+/**
+ * On Linux the desktop (GNOME, KDE) finds the icon of a window through its class name and a launcher file with
+ * `StartupWMClass=cramdex` (installed by the .deb, or by `./gradlew :desktopApp:installLinuxLauncher`). Java names the
+ * class after the main class, so it is set here, before the first window. Needs
+ * `--add-opens java.desktop/sun.awt.X11=ALL-UNNAMED`; without it the window just keeps Java's name.
+ */
+private fun nameLinuxWindowClass() {
+    if (!System.getProperty("os.name").startsWith("Linux")) return
+    runCatching {
+        val toolkit = java.awt.Toolkit.getDefaultToolkit()
+        if (toolkit.javaClass.name != "sun.awt.X11.XToolkit") return
+        toolkit.javaClass.getDeclaredField("awtAppClassName").apply { isAccessible = true }.set(null, LINUX_WINDOW_CLASS)
+    }
+}
+
+/** The window class on Linux; the launcher file's StartupWMClass must be the same. */
+const val LINUX_WINDOW_CLASS = "cramdex"
 
 /** Log lines go to the terminal, in the same form as logcat's tags. */
 object ConsoleLogSink : AppLog.Sink {
