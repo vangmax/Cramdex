@@ -36,4 +36,6 @@ private class PrefsStore(context: Context) : KeyValueStore {
     override fun getBoolean(key: String): Boolean? = if (prefs.contains(key)) prefs.getBoolean(key, false) else null
     // commit, not apply: the graphics card mark (GpuChoice) must be on disk before the model library may stop the app.
     override fun putBoolean(key: String, value: Boolean) { prefs.edit().putBoolean(key, value).commit() }
+    override fun getFloat(key: String): Float? = if (prefs.contains(key)) prefs.getFloat(key, 0f) else null
+    override fun putFloat(key: String, value: Float) { prefs.edit().putFloat(key, value).apply() }
 }

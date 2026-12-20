@@ -35,6 +35,8 @@ interface Platform {
 interface KeyValueStore {
     fun getBoolean(key: String): Boolean?
     fun putBoolean(key: String, value: Boolean)
+    fun getFloat(key: String): Float? = null
+    fun putFloat(key: String, value: Float) {}
 }
 
 /**

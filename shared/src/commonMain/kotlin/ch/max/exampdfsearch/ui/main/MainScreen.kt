@@ -3,6 +3,13 @@ package ch.max.exampdfsearch.ui.main
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import ch.max.exampdfsearch.ui.components.ResizeHandle
+import ch.max.exampdfsearch.ui.components.ResizeHandleWidth
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.clickable
@@ -45,6 +52,10 @@ import ch.max.exampdfsearch.search.WikipediaLink
 import ch.max.exampdfsearch.ui.theme.AppText
 import ch.max.exampdfsearch.ui.theme.Theme
 import ch.max.exampdfsearch.quietly
+
+/** Limits for dragging the search column (dp): it stays usable, and the PDF keeps at least this much room. */
+private const val MIN_SEARCH_DP = 300f
+private const val MIN_VIEWER_DP = 360f
 
 private sealed interface ProjectDialog {
     data object New : ProjectDialog
@@ -91,6 +102,7 @@ fun MainScreen(vm: MainViewModel, platform: PlatformUi) {
     val synonymText by vm.synonymText.collectAsStateWithLifecycle()
     val bookmarks by vm.bookmarks.collectAsStateWithLifecycle()
     val appearance by vm.appearance.collectAsStateWithLifecycle()
+    val savedSearchWidth by vm.searchWidth.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var showSynonyms by rememberSaveable { mutableStateOf(false) }
     var importedSynonyms by remember { mutableStateOf<String?>(null) }
@@ -135,6 +147,7 @@ fun MainScreen(vm: MainViewModel, platform: PlatformUi) {
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
     val widthClass = WidthClass.of(maxWidth)
+    val windowWidthDp = maxWidth.value
     Column(Modifier.fillMaxSize().background(c.bar).windowInsetsPadding(WindowInsets.statusBars)) {
         if (showFiles) {
             TopBar(title = current?.name ?: "Cramdex", onMenu = null) {
@@ -207,6 +220,15 @@ fun MainScreen(vm: MainViewModel, platform: PlatformUi) {
             }
             // On the tablet and in a wide window the menu pushes the content; in a smaller window it lies over it.
             val menuOver = widthClass != WidthClass.WIDE
+            // The search column's width: dragged by the owner (kept in the settings) or the layout's own. While
+            // dragging, [dragWidth] follows the pointer; it is saved when the drag ends (owner's wish 2026-12-20).
+            val density = LocalDensity.current
+            var dragWidth by remember { mutableStateOf<Float?>(null) }
+            var searchRightPx by remember { mutableStateOf(0) }
+            val pushedMenu = if (!menuOver && menuOpen) 264f else 0f
+            val maxSearch = (windowWidthDp - pushedMenu - MIN_VIEWER_DP).coerceAtLeast(MIN_SEARCH_DP)
+            val searchWidth = (dragWidth ?: savedSearchWidth ?: if (widthClass == WidthClass.WIDE) 388f else 340f)
+                .coerceIn(MIN_SEARCH_DP, maxSearch)
             Row(Modifier.fillMaxSize()) {
                 if (!menuOver) {
                     AnimatedVisibility(menuOpen, enter = expandHorizontally(), exit = shrinkHorizontally()) { menu(Modifier) }
@@ -225,7 +247,8 @@ fun MainScreen(vm: MainViewModel, platform: PlatformUi) {
                             quietly { platform.openUrl(url) }
                         }
                     },
-                    width = when (widthClass) { WidthClass.WIDE -> 388.dp; WidthClass.MEDIUM -> 340.dp; WidthClass.NARROW -> null },
+                    width = if (onePane) null else searchWidth.dp,
+                    modifier = Modifier.onGloballyPositioned { searchRightPx = (it.positionInParent().x + it.size.width).toInt() },
                 )
                 if (!onePane || viewerShown) ViewerPane(
                     tabs = tabs,
@@ -240,6 +263,15 @@ fun MainScreen(vm: MainViewModel, platform: PlatformUi) {
                     bookmarkedPages = bookmarks.groupBy({ it.pdfId }, { it.page }).mapValues { it.value.toSet() },
                     onToggleBookmark = vm::toggleBookmark,
                     modifier = Modifier.weight(1f),
+                )
+            }
+            if (!onePane && !viewerShown) {
+                ResizeHandle(
+                    description = "Width of the search column. Drag it; double-click for the normal width.",
+                    onDrag = { dx -> dragWidth = ((dragWidth ?: searchWidth) + dx / density.density).coerceIn(MIN_SEARCH_DP, maxSearch) },
+                    onDragStopped = { dragWidth?.let { vm.setSearchWidth(it) }; dragWidth = null },
+                    onReset = { dragWidth = null; vm.setSearchWidth(null) },
+                    modifier = Modifier.offset { IntOffset(searchRightPx - ResizeHandleWidth.roundToPx() / 2, 0) },
                 )
             }
             if (menuOver) {

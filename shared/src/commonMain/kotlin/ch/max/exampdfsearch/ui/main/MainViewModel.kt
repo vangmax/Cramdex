@@ -537,6 +537,11 @@ class MainViewModel(private val app: AppContainer) : ViewModel() {
     // ---------------------------------------------------------------- Comfort
 
     val appearance = settings.appearance
+
+    /** The search column's width as the owner dragged it (dp), or null for the layout's own width. */
+    val searchWidth = settings.searchWidthDp
+
+    fun setSearchWidth(dp: Float?) = settings.setSearchWidth(dp)
     fun setDark(dark: Boolean) = settings.setDark(dark)
     fun setDarkPdfPages(on: Boolean) = settings.setDarkPdfPages(on)
 

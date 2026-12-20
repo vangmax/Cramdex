@@ -145,6 +145,11 @@ the layout above. A desktop window can be made as small as 480 x 560:
 | 720 to 999 dp | menu lies over the content (click beside it to close); search column 340 dp | folders 220 dp, buttons below the text | two columns |
 | below 720 dp | one pane: the results, or the open PDF with "Back to results" | folders above the PDFs | one column |
 
+**Search column width.** On the tablet and in wide and medium windows, the divider between the search column and the
+PDF can be dragged (`ui/components/ResizeHandle.kt`, an invisible 12 dp grip over the line; a left-right arrow pointer
+on the PC). The column stays between 300 dp and the window width minus 360 dp for the PDF. The width is saved in the
+app settings (`searchWidthDp`, `AppSettings`); a double-click or double-tap goes back to the layout's own width.
+
 The PDF table needs 640 dp and scrolls sideways when it has less. The viewer's buttons already scroll sideways.
 
 **Words.** `platform/DeviceWords` gives "tablet"/"Tap" on Android and "computer"/"Click" on the desktop; shared texts

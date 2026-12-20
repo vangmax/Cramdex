@@ -30,6 +30,17 @@ class AppSettings(private val prefs: KeyValueStore) {
         state.value = state.value.copy(dark = dark)
     }
 
+    private val searchWidth = MutableStateFlow(prefs.getFloat(KEY_SEARCH_WIDTH)?.takeIf { it > 0f })
+
+    /** The width of the search column in dp, as the owner dragged it; null: the layout's own width. */
+    val searchWidthDp: StateFlow<Float?> get() = searchWidth
+
+    /** Saves the dragged width; null goes back to the layout's own width. */
+    fun setSearchWidth(dp: Float?) {
+        prefs.putFloat(KEY_SEARCH_WIDTH, dp ?: 0f)
+        searchWidth.value = dp
+    }
+
     fun setDarkPdfPages(on: Boolean) {
         prefs.putBoolean(KEY_DARK_PDF, on)
         state.value = state.value.copy(darkPdfPages = on)
@@ -38,5 +49,6 @@ class AppSettings(private val prefs: KeyValueStore) {
     private companion object {
         const val KEY_DARK = "dark"
         const val KEY_DARK_PDF = "darkPdfPages"
+        const val KEY_SEARCH_WIDTH = "searchWidthDp"
     }
 }

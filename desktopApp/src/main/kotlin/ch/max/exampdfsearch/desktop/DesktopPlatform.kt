@@ -104,9 +104,16 @@ class PropertiesStore(private val file: File) : KeyValueStore {
 
     override fun getBoolean(key: String): Boolean? = props.getProperty(key)?.toBooleanStrictOrNull()
 
+    override fun getFloat(key: String): Float? = props.getProperty(key)?.toFloatOrNull()
+
     @Synchronized
-    override fun putBoolean(key: String, value: Boolean) {
-        props.setProperty(key, value.toString())
+    override fun putFloat(key: String, value: Float) = put(key, value.toString())
+
+    @Synchronized
+    override fun putBoolean(key: String, value: Boolean) = put(key, value.toString())
+
+    private fun put(key: String, value: String) {
+        props.setProperty(key, value)
         file.parentFile.mkdirs()
         file.outputStream().use { props.store(it, "Cramdex settings") }
     }

@@ -33,6 +33,8 @@
   icon, and `.png`/`.ico`/`.icns` for the Linux, Windows and macOS packages. All made from `branding/cramdex-icon.svg`
   by `tools/icon/make_icons.py`. On Linux the window class is `cramdex` and `./gradlew :desktopApp:installLinuxLauncher`
   installs a launcher, so GNOME shows the icon.
+- The search column's width can be dragged at its divider, on the PC and on the tablet. It is kept after a restart;
+  a double-click or double-tap on the divider brings back the normal width (owner's wish).
 - Texts on the desktop say "computer" and "Click" instead of "tablet" and "Tap". The top bar says "Cramdex" (not the
   old name) when no project is open.
 
