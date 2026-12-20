@@ -39,6 +39,8 @@
   old name) when no project is open.
 
 ### Fixed
+- Dark mode did nothing on the PC: the desktop window was drawn without the app theme. Both platforms now use the
+  same `CramdexApp` (theme, light or dark, dark PDF pages) around the screens.
 - The app stopped (abort inside LiteRT-LM, on the GPU and the CPU) when a prompt held a character outside Unicode's
   basic plane, for example the math letters `𝑥 𝜔` of a formula on a slide, or an emoji in a question. Text for the
   models now goes through `ModelInput.clean`: math letters become plain letters, other such characters are left out.

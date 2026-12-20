@@ -10,7 +10,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import ch.max.exampdfsearch.AppContainer
 import ch.max.exampdfsearch.AppLog
-import ch.max.exampdfsearch.ui.main.MainScreen
+import ch.max.exampdfsearch.ui.main.CramdexApp
 import ch.max.exampdfsearch.ui.main.MainViewModel
 import java.awt.Dimension
 import androidx.compose.ui.graphics.painter.BitmapPainter
@@ -35,7 +35,8 @@ fun main() {
             DisposableEffect(Unit) { window.minimumSize = Dimension(480, 560); onDispose {} }
             val vm = remember { MainViewModel(container) }
             val ui = remember { DesktopPlatformUi { window } }
-            MainScreen(vm, ui)
+            // The theme (light or dark) around the screens, as on the tablet.
+            CramdexApp(vm, ui)
         }
     }
 }
