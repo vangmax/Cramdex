@@ -27,9 +27,23 @@ android {
         ndk { abiFilters += "arm64-v8a" }
     }
 
+    // The release key is never in the repository. The release build on GitHub gets it from secrets
+    // (docs/development.md, "Releases"); locally set the same variables. Without them the release APK is unsigned.
+    val releaseKey = System.getenv("CRAMDEX_KEYSTORE")?.let(::file)?.takeIf { it.isFile }
+    signingConfigs {
+        if (releaseKey != null) create("release") {
+            storeFile = releaseKey
+            storeType = "PKCS12"
+            storePassword = System.getenv("CRAMDEX_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("CRAMDEX_KEY_ALIAS") ?: "cramdex"
+            keyPassword = System.getenv("CRAMDEX_KEYSTORE_PASSWORD")
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            if (releaseKey != null) signingConfig = signingConfigs.getByName("release")
         }
     }
 

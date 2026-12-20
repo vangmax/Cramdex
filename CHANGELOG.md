@@ -2,6 +2,15 @@
 
 ## Unreleased (on the way to 1.0)
 
+### Step 7: packages and releases
+- GitHub Actions on github.com (`.github/workflows/release.yml`) tests and builds the signed Android APK, the Windows
+  `.msi`, the Linux `.deb` and AppImage, and the macOS `.dmg` (Apple silicon). A tag `v<version>` makes the release
+  for Android, Windows and Linux and a separate macOS pre-release, all with the same version number.
+- Android release key (new, outside the repository); the release APK cannot replace a debug install.
+- Desktop packages: menu entry and shortcut, Windows install without administrator rights, licence, and the Java
+  modules from `suggestRuntimeModules`. The Linux window class is now `cramdex-Cramdex`, the name of the .deb's launcher
+  file, so the icon also shows for the installed app.
+
 ### Clean-up before 1.0
 - One version number for Android and the desktop: `appVersion=1.0.0` in `gradle.properties` (Android `versionCode`
   10000, so it installs over the old 0.1 and keeps the data).
@@ -42,7 +51,7 @@
   PDFs" puts the folders above the PDFs and Settings uses one column. The tablet looks as before.
 - Step 6: app icon from design 1 "C-lens": Android adaptive icon (with a themed one-colour layer), the desktop window
   icon, and `.png`/`.ico`/`.icns` for the Linux, Windows and macOS packages. All made from `branding/cramdex-icon.svg`
-  by `tools/icon/make_icons.py`. On Linux the window class is `cramdex` and `./gradlew :desktopApp:installLinuxLauncher`
+  by `tools/icon/make_icons.py`. On Linux the window class is `cramdex-Cramdex` and `./gradlew :desktopApp:installLinuxLauncher`
   installs a launcher, so GNOME shows the icon.
 - The search column's width can be dragged at its divider, on the PC and on the tablet. It is kept after a restart;
   a double-click or double-tap on the divider brings back the normal width (owner's wish).

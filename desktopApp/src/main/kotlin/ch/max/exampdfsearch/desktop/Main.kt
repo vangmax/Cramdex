@@ -44,7 +44,7 @@ fun main() {
 
 /**
  * On Linux the desktop (GNOME, KDE) finds the icon of a window through its class name and a launcher file with
- * `StartupWMClass=cramdex` (installed by the .deb, or by `./gradlew :desktopApp:installLinuxLauncher`). Java names the
+ * `cramdex-Cramdex.desktop` (installed by the .deb) or with `StartupWMClass` (`./gradlew :desktopApp:installLinuxLauncher`). Java names the
  * class after the main class, so it is set here, before the first window. Needs
  * `--add-opens java.desktop/sun.awt.X11=ALL-UNNAMED`; without it the window just keeps Java's name.
  */
@@ -55,8 +55,12 @@ private fun nameLinuxWindowClass() {
     quietly { toolkit.javaClass.getDeclaredField("awtAppClassName").apply { isAccessible = true }.set(null, LINUX_WINDOW_CLASS) }
 }
 
-/** The window class on Linux; the launcher file's StartupWMClass must be the same. */
-const val LINUX_WINDOW_CLASS = "cramdex"
+/**
+ * The window class on Linux. It is the name of the launcher file that jpackage puts into the .deb
+ * (`cramdex-Cramdex.desktop`, package name + app name), so GNOME and KDE match the window to it without a
+ * StartupWMClass line. The Gradle launcher (`installLinuxLauncher`) sets StartupWMClass to the same value.
+ */
+const val LINUX_WINDOW_CLASS = "cramdex-Cramdex"
 
 /** Log lines go to the terminal, in the same form as logcat's tags. */
 object ConsoleLogSink : AppLog.Sink {

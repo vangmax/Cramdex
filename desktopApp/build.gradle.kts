@@ -100,18 +100,43 @@ val fetchNative = tasks.register("fetchNative") {
 compose.desktop {
     application {
         mainClass = "ch.max.exampdfsearch.desktop.MainKt"
+        // The packages need a JDK with jpackage; Android Studio's JDK has none. CRAMDEX_PACKAGE_JDK points at another.
+        System.getenv("CRAMDEX_PACKAGE_JDK")?.let { javaHome = it }
         // add-opens: the app names its window class on Linux, so the desktop shows its icon (Main.kt).
         jvmArgs += listOf("--enable-native-access=ALL-UNNAMED", "-Xmx6g", "--add-opens=java.desktop/sun.awt.X11=ALL-UNNAMED")
         nativeDistributions {
             appResourcesRootDir.set(appResources)
-            targetFormats(TargetFormat.Msi, TargetFormat.Deb, TargetFormat.Dmg)
+            targetFormats(TargetFormat.Msi, TargetFormat.Deb, TargetFormat.Dmg, TargetFormat.AppImage)
             packageName = "Cramdex"
             packageVersion = providers.gradleProperty("appVersion").get() // gradle.properties, shared with Android
-            modules("java.sql", "jdk.unsupported", "java.net.http")
-            // Made by tools/icon/make_icons.py from branding/cramdex-icon.svg.
-            linux { iconFile.set(project.file("icons/cramdex.png")) }
-            windows { iconFile.set(project.file("icons/cramdex.ico")) }
-            macOS { iconFile.set(project.file("icons/cramdex.icns")) }
+            description = "Search your own lecture PDFs during an exam, offline."
+            vendor = "Cramdex"
+            copyright = "Copyright (c) 2026 Max Vangsted. MIT License."
+            licenseFile.set(rootProject.file("LICENSE"))
+            // From :desktopApp:suggestRuntimeModules, plus java.net.http.
+            modules("java.instrument", "java.sql", "jdk.management", "jdk.unsupported", "java.net.http")
+            // Icons: made by tools/icon/make_icons.py from branding/cramdex-icon.svg.
+            linux {
+                iconFile.set(project.file("icons/cramdex.png"))
+                packageName = "cramdex"
+                appCategory = "Education"
+                menuGroup = "Education"
+                shortcut = true
+            }
+            windows {
+                iconFile.set(project.file("icons/cramdex.ico"))
+                // Never change this id: Windows uses it to replace an older Cramdex when a new one is installed.
+                upgradeUuid = "92dc6119-9366-42ba-8694-3d8fd8bddd40"
+                perUserInstall = true // no administrator rights needed
+                dirChooser = true
+                menu = true
+                menuGroup = "Cramdex"
+                shortcut = true
+            }
+            macOS {
+                iconFile.set(project.file("icons/cramdex.icns"))
+                bundleID = "ch.max.cramdex"
+            }
         }
     }
 }
@@ -161,7 +186,7 @@ tasks.register("installLinuxLauncher") {
             Path=${root.absolutePath}
             Terminal=false
             Categories=Education;
-            StartupWMClass=cramdex
+            StartupWMClass=cramdex-Cramdex
             """.trimIndent() + "\n",
         )
         println("Installed ${desktop.path} and ${iconTarget.path}")

@@ -41,7 +41,12 @@ Engines 3 and 4 need two models that you download once in Settings (about 165 MB
   work, they use the processor; Settings then says so. Tested on Linux with an AMD Radeon 680M.
 - macOS (Apple silicon or Intel): pre-release, built but not tested.
 
-## Build and install
+## Install
+
+Download the file for your system from the **Releases** page of this repository; the release notes say which file
+to take and how to install it. The macOS version is a separate pre-release and not tested.
+
+## Build from the source code
 
 ```bash
 git clone https://github.com/vangmax/Cramdex.git
@@ -61,7 +66,7 @@ Or open the folder in Android Studio and press Run. More details are in [docs/de
 The first start downloads PDFium and the OCR data (about 15 MB). The data lives in `~/.local/share/Cramdex` (Linux),
 `%LOCALAPPDATA%\Cramdex` (Windows) or `~/Library/Application Support/Cramdex` (macOS). On Linux,
 `./gradlew :desktopApp:installLinuxLauncher` once adds Cramdex to the app overview with its icon.
-Install packages (`.msi`, `.deb`, AppImage, `.dmg`) come with the releases.
+The install packages are built by GitHub Actions (`.github/workflows/release.yml`).
 
 ## First use
 

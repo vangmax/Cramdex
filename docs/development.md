@@ -73,8 +73,9 @@ lists the rules for a new design.
 
 - Tablet: Samsung's launcher keeps the old icon after an update. `adb -s <tablet> shell am force-stop
   com.sec.android.app.launcher` (or a restart) makes it load the new one.
-- Linux (GNOME, KDE): the desktop takes a window's icon from a launcher file whose `StartupWMClass` matches the window
-  class. `Main.kt` names the class `cramdex` (needs `--add-opens java.desktop/sun.awt.X11`), and
+- Linux (GNOME, KDE): the desktop takes a window's icon from the launcher file whose name or `StartupWMClass`
+  matches the window class. `Main.kt` names the class `cramdex-Cramdex` (needs `--add-opens java.desktop/sun.awt.X11`),
+  which is the name of the launcher file jpackage puts into the .deb. For `./gradlew :desktopApp:run`,
   `./gradlew :desktopApp:installLinuxLauncher` installs `~/.local/share/applications/cramdex-dev.desktop` and the icon.
   Run it again after changing the icon.
 
@@ -128,12 +129,44 @@ if P@5, R@20 and MRR do not get worse and the no-answer questions still show alm
 - Do not send the Back or Search key over adb while the app is open: it opens the browser.
 - Errors in clean-up steps (closing files, models, rollbacks) are ignored with `quietly { }`.
 
+## Releases
+
+GitHub Actions on github.com builds all packages (`.github/workflows/release.yml`); github.zhaw.ch has no build
+machines for it. The repository is on both: `origin` (github.zhaw.ch) and `github` (github.com). Every push of `main`
+to `github` runs the tests and builds every package as a trial (Actions → the run → Artifacts).
+
+To release:
+
+1. Set `appVersion` in `gradle.properties`, add the version to `CHANGELOG.md`, commit, and push to both remotes.
+2. Wait until the trial build of that commit is green.
+3. `git tag v1.2.3 && git push github v1.2.3`. The workflow checks that the tag matches `appVersion`, then makes
+   the release "Cramdex 1.2.3" (APK, `.msi`, `.deb`, AppImage, `SHA256SUMS.txt`, notes from `.github/release-notes.md`)
+   and the pre-release "Cramdex 1.2.3 for macOS (not tested)" (`.dmg`, tag `v1.2.3-macos`).
+
+| Package | Built on | Notes |
+|---|---|---|
+| Android APK | ubuntu-24.04 | arm64 only; signed with the release key |
+| Windows `.msi` | windows-2025 | per-user install, fixed `upgradeUuid` (never change it), not signed |
+| Linux `.deb`, AppImage | ubuntu-22.04 | the older system gives the .deb dependency names that also exist on newer ones |
+| macOS `.dmg` | macos-15 | Apple silicon only (LiteRT-LM has no Intel Mac library), not signed |
+
+**Android release key.** `~/Cramdex-release-key/` on the owner's PC (keystore, password, base64 copy), never in the
+repository. **Back it up**: without it no later APK can update an installed release. The workflow gets it from two
+repository secrets on github.com: `CRAMDEX_KEYSTORE_BASE64` (the base64 file) and `CRAMDEX_KEYSTORE_PASSWORD`.
+A signed APK locally: `CRAMDEX_KEYSTORE=<jks> CRAMDEX_KEYSTORE_PASSWORD=<password> ./gradlew :app:assembleRelease`.
+The release APK and the debug build (`installDebug`) have different keys and cannot replace each other.
+
+**Desktop packages locally** need a JDK with `jpackage` (Android Studio's has none):
+`CRAMDEX_PACKAGE_JDK=<full JDK 25> ./gradlew :desktopApp:packageDeb` (or `packageMsi`, `packageDmg`). The Java modules
+in the package come from `:desktopApp:suggestRuntimeModules`; after new libraries, check that list again.
+
 ## Repository layout
 
 ```
 shared/              code for both platforms: logic, database (schemas/), screens, tests (src/jvmTest)
 app/                 the Android app (src/main, src/test, src/androidTest)
 desktopApp/          the desktop app (Windows, Linux, macOS)
+.github/             the release workflow and the release notes
 docs/                architecture, development, measurements, history (the first prompt)
 tools/               PC scripts: search test list generator, handwriting test, icon generator
 branding/            the app icon (one SVG; tools/icon/make_icons.py makes all icon files from it)
