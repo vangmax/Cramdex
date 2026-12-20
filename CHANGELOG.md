@@ -26,6 +26,11 @@
   pictures on the processor too. On the Linux PC (Radeon 680M) the search quality matches the tablet on the GPU and
   on the CPU (`docs/measurements/desktop-engines.md`).
 - The shared module compiles against Android API 37.1 like the app (Compose 1.13 needs it).
+- Step 5: the desktop window can be made as small as 480 x 560. Below 1000 dp the menu lies over the content and the
+  search column is narrower; below 720 dp the results and the open PDF take turns ("Back to results"), "Add or label
+  PDFs" puts the folders above the PDFs and Settings uses one column. The tablet looks as before.
+- Texts on the desktop say "computer" and "Click" instead of "tablet" and "Tap". The top bar says "Cramdex" (not the
+  old name) when no project is open.
 
 ### Fixed
 - The app stopped (abort inside LiteRT-LM, on the GPU and the CPU) when a prompt held a character outside Unicode's

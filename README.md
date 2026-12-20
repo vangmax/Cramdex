@@ -47,6 +47,7 @@ Or open the folder in Android Studio and press Run. More details are in [docs/de
 
 **Desktop version (in progress):** Linux and Windows, with JDK 22 or newer: `./gradlew :desktopApp:run`. All four
 engines work; the models use the graphics card and fall back to the processor (`docs/measurements/desktop-engines.md`).
+The window can be resized down to 480 x 560; smaller windows get a simpler layout.
 
 ## First use
 

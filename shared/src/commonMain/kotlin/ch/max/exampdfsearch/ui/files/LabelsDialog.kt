@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -63,7 +64,7 @@ fun LabelsDialog(
     var colourFor by remember { mutableStateOf<Long?>(null) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            Modifier.width(680.dp).heightIn(max = 640.dp).clip(RoundedCornerShape(24.dp)).background(c.panel).padding(24.dp),
+            Modifier.widthIn(max = 680.dp).fillMaxWidth().padding(horizontal = 12.dp).heightIn(max = 640.dp).clip(RoundedCornerShape(24.dp)).background(c.panel).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text("Edit labels", style = AppText.title, color = c.text)

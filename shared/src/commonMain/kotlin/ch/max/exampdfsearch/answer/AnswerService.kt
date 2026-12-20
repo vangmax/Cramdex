@@ -1,6 +1,7 @@
 package ch.max.exampdfsearch.answer
 
 import ch.max.exampdfsearch.AppLog
+import ch.max.exampdfsearch.platform.DeviceWords
 import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.Content
 import com.google.ai.edge.litertlm.Contents
@@ -190,7 +191,7 @@ class AnswerService(
     @Synchronized
     fun writer(): AnswerWriter {
         writer?.let { return it }
-        if (!files.installed()) throw AnswerUnavailable("The model for written answers is not on this tablet. Download it in the settings.")
+        if (!files.installed()) throw AnswerUnavailable("The model for written answers is not on this ${DeviceWords.device}. Download it in the settings.")
         if (freeMemory() < AnswerModel.MIN_FREE_BYTES) {
             freeOthers()
             if (freeMemory() < AnswerModel.MIN_FREE_BYTES) throw AnswerUnavailable("There is not enough free memory for a written answer. Close other apps and try again.")

@@ -48,6 +48,8 @@ CRAMDEX_EVAL_HOME=/tmp/copy-of-data CRAMDEX_EVAL_ENGINES=1,2,3c,4 CRAMDEX_EVAL_O
 # so the test JVM gets the new environment).
 ./gradlew --stop; VK_ICD_FILENAMES=/nonexistent.json CRAMDEX_FALLBACK_HOME=/tmp/copy-of-data CRAMDEX_FALLBACK_STAGE=hidden ./gradlew :desktopApp:test --rerun --tests '*GpuFallbackCheck*'
 ./gradlew --stop; CRAMDEX_FALLBACK_HOME=/tmp/copy-of-data CRAMDEX_FALLBACK_STAGE=visible ./gradlew :desktopApp:test --rerun --tests '*GpuFallbackCheck*'
+# Screenshots of the main screens at several window sizes (CRAMDEX_UI_SIZES=1400x880,860x700,560x760).
+CRAMDEX_UI_HOME=/tmp/ui-home CRAMDEX_SHOTS=/tmp/shots ./gradlew :desktopApp:test --rerun --tests '*LayoutShotsCheck*'
 # Clicks through the real screens in a 1400 x 880 scene and saves screenshots (no window needed, works on Wayland).
 CRAMDEX_UI_HOME=/tmp/ui-home CRAMDEX_SHOTS=/tmp/shots ./gradlew :desktopApp:test --tests '*DesktopUiCheck*'
 ```

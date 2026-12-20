@@ -1,6 +1,7 @@
 package ch.max.exampdfsearch.meaning
 
 import ch.max.exampdfsearch.search.IndexStores
+import ch.max.exampdfsearch.platform.DeviceWords
 import ch.max.exampdfsearch.search.RankingConfig
 import java.io.File
 import ch.max.exampdfsearch.quietly
@@ -28,7 +29,7 @@ class MeaningService(
     @Synchronized
     fun embedder(): TextEmbedder {
         embedder?.let { return it }
-        if (!files.installed()) throw MeaningUnavailable("The model for meaning search is not on this tablet. Download it in the settings.")
+        if (!files.installed()) throw MeaningUnavailable("The model for meaning search is not on this ${DeviceWords.device}. Download it in the settings.")
         return try {
             createEmbedder(files.file, cacheDir).also { embedder = it }
         } catch (e: Throwable) {

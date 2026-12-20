@@ -1,6 +1,7 @@
 package ch.max.exampdfsearch.ui.main
 
 import androidx.compose.foundation.BorderStroke
+import ch.max.exampdfsearch.platform.DeviceWords
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -83,7 +84,7 @@ fun DeleteProjectDialog(projectName: String, onConfirm: () -> Unit, onDismiss: (
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "The PDF copies, labels, bookmarks and open tabs of this project are removed from the tablet. " +
+                    "The PDF copies, labels, bookmarks and open tabs of this project are removed from the ${DeviceWords.device}. " +
                         "Your original files are not changed.",
                     style = AppText.body, color = c.text,
                 )

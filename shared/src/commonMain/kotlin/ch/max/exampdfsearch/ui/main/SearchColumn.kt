@@ -50,7 +50,7 @@ import ch.max.exampdfsearch.ui.theme.AppText
 import ch.max.exampdfsearch.ui.theme.Theme
 
 /**
- * Search column, 388 dp wide, always visible (screenshots 1 and 3): search field, label filter, result list.
+ * Search column, 388 dp wide (less in a small desktop window, see WidthClass), always visible (screenshots 1 and 3): search field, label filter, result list.
  * Engine 1 searches while typing; the pause and the ranking are in the ViewModel.
  */
 @Composable
@@ -72,6 +72,8 @@ fun SearchColumn(
     online: Boolean,
     onWikipedia: () -> Unit,
     modifier: Modifier = Modifier,
+    /** 388 dp on the tablet; less in a smaller window, or null to fill the width (one pane, desktop step 5). */
+    width: androidx.compose.ui.unit.Dp? = 388.dp,
     synonymOffer: SynonymOfferUi? = null,
     onCreateSynonyms: () -> Unit = {},
     onDismissSynonymOffer: () -> Unit = {},
@@ -82,7 +84,7 @@ fun SearchColumn(
     // With the keyboard open there is little height left (U1: the real window can be small). Then the filters sit in one
     // row that scrolls sideways, and the Wikipedia line is hidden (S7), so the results keep their room (screenshot 3).
     val keyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    Row(modifier.width(388.dp).fillMaxHeight().background(c.panel)) {
+    Row((if (width != null) modifier.width(width) else modifier.fillMaxWidth()).fillMaxHeight().background(c.panel)) {
         Column(Modifier.weight(1f).fillMaxHeight()) {
             Column(
                 Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = if (keyboardOpen) 8.dp else 14.dp, bottom = if (keyboardOpen) 6.dp else 10.dp),

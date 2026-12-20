@@ -135,3 +135,17 @@ GPU driver on the Tab S9 (`ExamPdfApp.deleteModel`).
 The layout follows the drawings in `ui/screenshots/` and `ui/source/*.dc.html` (sizes, colours and texts are taken from
 there). Landscape only. The search column is 388 dp wide and always visible; the menu (264 dp) pushes the content to
 the right. All colours are in `ui/theme/Tokens.kt`; label colours have a contrast of at least 4.5:1 (`ContrastTest`).
+
+**Smaller windows (desktop, `ui/main/WidthClass.kt`).** The tablet in landscape is about 1080 dp wide and always gets
+the layout above. A desktop window can be made as small as 480 x 560:
+
+| Window width | Main screen | Add or label PDFs | Settings |
+|---|---|---|---|
+| 1000 dp and more | as on the tablet | as on the tablet | two columns |
+| 720 to 999 dp | menu lies over the content (click beside it to close); search column 340 dp | folders 220 dp, buttons below the text | two columns |
+| below 720 dp | one pane: the results, or the open PDF with "Back to results" | folders above the PDFs | one column |
+
+The PDF table needs 640 dp and scrolls sideways when it has less. The viewer's buttons already scroll sideways.
+
+**Words.** `platform/DeviceWords` gives "tablet"/"Tap" on Android and "computer"/"Click" on the desktop; shared texts
+use it instead of writing the tablet words. A right click does what a long press does (`ui/components/RightClick.kt`).

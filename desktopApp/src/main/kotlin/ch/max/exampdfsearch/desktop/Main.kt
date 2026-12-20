@@ -22,8 +22,8 @@ fun main() {
     application {
         val state = rememberWindowState(size = DpSize(1400.dp, 880.dp), position = WindowPosition.PlatformDefault)
         Window(onCloseRequest = ::exitApplication, state = state, title = "Cramdex") {
-            // Below this size the tablet layout does not fit (step 5 makes it resizable below that).
-            DisposableEffect(Unit) { window.minimumSize = Dimension(1100, 700); onDispose {} }
+            // Smaller windows get a simpler layout (WidthClass); below this size the texts no longer fit.
+            DisposableEffect(Unit) { window.minimumSize = Dimension(480, 560); onDispose {} }
             val vm = remember { MainViewModel(container) }
             val ui = remember { DesktopPlatformUi { window } }
             MainScreen(vm, ui)

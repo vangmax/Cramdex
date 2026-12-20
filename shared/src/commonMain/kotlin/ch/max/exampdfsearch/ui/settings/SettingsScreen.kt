@@ -1,11 +1,13 @@
 package ch.max.exampdfsearch.ui.settings
 
 import androidx.compose.foundation.background
+import ch.max.exampdfsearch.platform.DeviceWords
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -77,91 +79,105 @@ fun SettingsScreen(
     onDeleteAnswerModel: () -> Unit,
     gpuOff: Boolean = false,
     onTryGpu: () -> Unit = {},
+    /** One column instead of two, for a narrow window. */
+    oneColumn: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val c = Theme.colors
-    Row(modifier.fillMaxSize().background(c.bg)) {
-        Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = 32.dp, vertical = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Heading("Search engine for this project")
-            if (!hasProject) Text("Create a project first. The engine is kept for each project.", style = AppText.small, color = c.soft)
-            EngineCards.forEach { card ->
-                val modelMissing = card.engine?.isAvailable(modelState.installed, answerModelState.installed) == false
-                val enabled = card.engine != null && hasProject && !modelMissing
-                val on = card.engine == engine && hasProject && !modelMissing
-                Column(
-                    Modifier.fillMaxWidth().alpha(if (card.engine != null) 1f else DISABLED_ALPHA).clip(RoundedCornerShape(8.dp))
-                        .background(if (on) c.pick else c.panel)
-                        .border(if (on) 2.dp else 1.dp, if (on) c.accent else c.line, RoundedCornerShape(8.dp))
-                        .semantics { selected = on }
-                        .clickable(enabled = enabled, role = Role.RadioButton) { card.engine?.let(onEngine) }
-                        .padding(horizontal = 18.dp, vertical = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(3.dp),
-                ) {
-                    Text(card.title, style = AppText.bodyBold, color = c.text)
-                    Text(card.text, style = AppText.small, color = c.soft)
-                    if (card.engine == null) Text("Comes in a later version", style = AppText.note, color = c.soft)
-                    if (card.engine?.usesModels == true && modelMissing) Text("Download both models below first.", style = AppText.note, color = c.soft)
-                }
-            }
-            // The two models of engines 3 and 4, below the engines (owner's wish 2026-12-19).
-            Box(Modifier.height(8.dp))
-            Heading("Models for engines 3 and 4")
-            Text("Meaning model", style = AppText.bodyBold, color = c.text)
-            ModelPart(modelState, prepare, onDownloadModel, onPauseDownload, onDeleteModel)
-            Text("Answer model", style = AppText.bodyBold, color = c.text)
-            ModelPart(
-                answerModelState, pictures, onDownloadAnswerModel, onPauseAnswerDownload, onDeleteAnswerModel,
-                prepareLabel = "Reading page pictures", readyText = "All page pictures are read.",
-            )
-            if (gpuOff && (modelState.installed || answerModelState.installed)) {
-                // Desktop step 4: the graphics card failed once, so the models use the processor, also after a restart.
-                Text(
-                    "The models use the processor, because the graphics card did not work on this device. This is slower.",
-                    style = AppText.small, color = c.text,
-                )
-                AppButton("Try the graphics card again", onTryGpu, c.text, border = c.line, minHeight = 46.dp, horizontalPadding = 18.dp, style = AppText.body)
-            }
-            Box(Modifier.height(8.dp))
-            Heading("Synonym list")
-            val lines = synonymText.lines().filter { it.isNotBlank() }
-            Text(
-                if (lines.isEmpty()) "No synonyms yet." else lines.take(4).joinToString("\n") + if (lines.size > 4) "\n… and ${lines.size - 4} more" else "",
-                style = AppText.small, color = c.soft,
-            )
-            AppButton("Edit synonyms", onEditSynonyms, c.accent, enabled = hasProject, border = c.accent, minHeight = 46.dp, horizontalPadding = 18.dp, style = AppText.body)
-        }
-        Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = 32.dp, vertical = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Heading("Which label comes first")
-            Text("Higher labels get bonus points. A much better hit can still win.", style = AppText.small, color = c.soft)
-            labels.forEachIndexed { i, label ->
-                Column {
-                    Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("${i + 1}. ${label.name}", style = AppText.body, color = c.text, modifier = Modifier.weight(1f))
-                        AppButton("Up", { onMoveLabel(label, -1) }, c.soft, enabled = i > 0, minWidth = 64.dp)
-                        AppButton("Down", { onMoveLabel(label, 1) }, c.soft, enabled = i < labels.lastIndex, minWidth = 64.dp)
-                    }
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
-                }
-            }
-            if (labels.isEmpty()) Text("No labels yet.", style = AppText.small, color = c.soft)
-            Box(Modifier.height(8.dp))
-            Heading("Appearance")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Choice("Light", selected = !dark) { onDark(false) }
-                Choice("Dark", selected = dark) { onDark(true) }
-            }
-            Row(
-                Modifier.defaultMinSize(minHeight = 48.dp).clip(RoundedCornerShape(8.dp))
-                    .clickable(role = Role.Checkbox) { onDarkPages(!darkPages) }.padding(end = 12.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    // Two columns; one column in a narrow window (desktop step 5).
+    val first: @Composable ColumnScope.() -> Unit = {
+        Heading("Search engine for this project")
+        if (!hasProject) Text("Create a project first. The engine is kept for each project.", style = AppText.small, color = c.soft)
+        EngineCards.forEach { card ->
+            val modelMissing = card.engine?.isAvailable(modelState.installed, answerModelState.installed) == false
+            val enabled = card.engine != null && hasProject && !modelMissing
+            val on = card.engine == engine && hasProject && !modelMissing
+            Column(
+                Modifier.fillMaxWidth().alpha(if (card.engine != null) 1f else DISABLED_ALPHA).clip(RoundedCornerShape(8.dp))
+                    .background(if (on) c.pick else c.panel)
+                    .border(if (on) 2.dp else 1.dp, if (on) c.accent else c.line, RoundedCornerShape(8.dp))
+                    .semantics { selected = on }
+                    .clickable(enabled = enabled, role = Role.RadioButton) { card.engine?.let(onEngine) }
+                    .padding(horizontal = 18.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
-                Box(
-                    Modifier.size(24.dp).clip(RoundedCornerShape(4.dp)).background(if (darkPages) c.accent else c.panel)
-                        .border(2.dp, if (darkPages) c.accent else c.soft, RoundedCornerShape(4.dp)),
-                    contentAlignment = Alignment.Center,
-                ) { if (darkPages) Text("✓", style = AppText.small, color = c.onAccent) }
-                Text("Dark PDF pages in dark mode", style = AppText.body, color = c.text)
+                Text(card.title, style = AppText.bodyBold, color = c.text)
+                Text(card.text, style = AppText.small, color = c.soft)
+                if (card.engine == null) Text("Comes in a later version", style = AppText.note, color = c.soft)
+                if (card.engine?.usesModels == true && modelMissing) Text("Download both models below first.", style = AppText.note, color = c.soft)
             }
+        }
+        // The two models of engines 3 and 4, below the engines (owner's wish 2026-12-19).
+        Box(Modifier.height(8.dp))
+        Heading("Models for engines 3 and 4")
+        Text("Meaning model", style = AppText.bodyBold, color = c.text)
+        ModelPart(modelState, prepare, onDownloadModel, onPauseDownload, onDeleteModel)
+        Text("Answer model", style = AppText.bodyBold, color = c.text)
+        ModelPart(
+            answerModelState, pictures, onDownloadAnswerModel, onPauseAnswerDownload, onDeleteAnswerModel,
+            prepareLabel = "Reading page pictures", readyText = "All page pictures are read.",
+        )
+        if (gpuOff && (modelState.installed || answerModelState.installed)) {
+            // Desktop step 4: the graphics card failed once, so the models use the processor, also after a restart.
+            Text(
+                "The models use the processor, because the graphics card did not work on this device. This is slower.",
+                style = AppText.small, color = c.text,
+            )
+            AppButton("Try the graphics card again", onTryGpu, c.text, border = c.line, minHeight = 46.dp, horizontalPadding = 18.dp, style = AppText.body)
+        }
+        Box(Modifier.height(8.dp))
+        Heading("Synonym list")
+        val lines = synonymText.lines().filter { it.isNotBlank() }
+        Text(
+            if (lines.isEmpty()) "No synonyms yet." else lines.take(4).joinToString("\n") + if (lines.size > 4) "\n… and ${lines.size - 4} more" else "",
+            style = AppText.small, color = c.soft,
+        )
+        AppButton("Edit synonyms", onEditSynonyms, c.accent, enabled = hasProject, border = c.accent, minHeight = 46.dp, horizontalPadding = 18.dp, style = AppText.body)
+    }
+    val second: @Composable ColumnScope.() -> Unit = {
+        Heading("Which label comes first")
+        Text("Higher labels get bonus points. A much better hit can still win.", style = AppText.small, color = c.soft)
+        labels.forEachIndexed { i, label ->
+            Column {
+                Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("${i + 1}. ${label.name}", style = AppText.body, color = c.text, modifier = Modifier.weight(1f))
+                    AppButton("Up", { onMoveLabel(label, -1) }, c.soft, enabled = i > 0, minWidth = 64.dp)
+                    AppButton("Down", { onMoveLabel(label, 1) }, c.soft, enabled = i < labels.lastIndex, minWidth = 64.dp)
+                }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
+            }
+        }
+        if (labels.isEmpty()) Text("No labels yet.", style = AppText.small, color = c.soft)
+        Box(Modifier.height(8.dp))
+        Heading("Appearance")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Choice("Light", selected = !dark) { onDark(false) }
+            Choice("Dark", selected = dark) { onDark(true) }
+        }
+        Row(
+            Modifier.defaultMinSize(minHeight = 48.dp).clip(RoundedCornerShape(8.dp))
+                .clickable(role = Role.Checkbox) { onDarkPages(!darkPages) }.padding(end = 12.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                Modifier.size(24.dp).clip(RoundedCornerShape(4.dp)).background(if (darkPages) c.accent else c.panel)
+                    .border(2.dp, if (darkPages) c.accent else c.soft, RoundedCornerShape(4.dp)),
+                contentAlignment = Alignment.Center,
+            ) { if (darkPages) Text("✓", style = AppText.small, color = c.onAccent) }
+            Text("Dark PDF pages in dark mode", style = AppText.body, color = c.text)
+        }
+    }
+    val pad = Modifier.padding(horizontal = 32.dp, vertical = 28.dp)
+    if (oneColumn) {
+        Column(modifier.fillMaxSize().background(c.bg).verticalScroll(rememberScrollState()).then(pad), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            first()
+            Box(Modifier.height(8.dp))
+            second()
+        }
+    } else {
+        Row(modifier.fillMaxSize().background(c.bg)) {
+            Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).then(pad), verticalArrangement = Arrangement.spacedBy(12.dp)) { first() }
+            Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).then(pad), verticalArrangement = Arrangement.spacedBy(12.dp)) { second() }
         }
     }
 }
@@ -180,7 +196,7 @@ private fun ModelPart(
         Text("Needs a model of ${mb(model.totalBytes)}, loaded once from the internet.", style = AppText.note, color = c.soft)
         when {
             model.installed -> {
-                Text("The model is on this tablet.", style = AppText.small, color = c.text)
+                Text("The model is on this ${DeviceWords.device}.", style = AppText.small, color = c.text)
                 if (prepare != null && !prepare.finished) {
                     Text("$prepareLabel: ${prepare.done} of ${prepare.total}", style = AppText.small, color = c.text)
                     Bar(prepare.done.toFloat() / prepare.total.coerceAtLeast(1))

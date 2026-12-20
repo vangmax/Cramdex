@@ -3,6 +3,14 @@ package ch.max.exampdfsearch.ui.main
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import ch.max.exampdfsearch.platform.DeviceWords
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -49,7 +57,8 @@ private sealed interface ProjectDialog {
 }
 
 /**
- * Search and viewer screen (screenshots 1 to 3). The menu pushes the content to the right.
+ * Search and viewer screen (screenshots 1 to 3). The menu pushes the content to the right. Smaller desktop windows
+ * get a simpler layout (see [WidthClass]).
  * The content shrinks when the on-screen keyboard is open, so the keyboard never covers the search field (U1).
  */
 @Composable
@@ -114,6 +123,9 @@ fun MainScreen(vm: MainViewModel, platform: PlatformUi) {
     var showFiles by rememberSaveable { mutableStateOf(false) }
     var showLabels by rememberSaveable { mutableStateOf(false) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
+    // One-pane layout (narrow window): true while the open PDF is shown instead of the results.
+    var showViewer by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(tabs.isEmpty()) { if (tabs.isEmpty()) showViewer = false }
     platform.BackHandler(enabled = showFiles || showSettings) { showFiles = false; showSettings = false }
     var dialog by remember { mutableStateOf<ProjectDialog?>(null) }
 
@@ -121,9 +133,11 @@ fun MainScreen(vm: MainViewModel, platform: PlatformUi) {
     val noProjects = projects?.isEmpty() == true
     LaunchedEffect(noProjects) { if (noProjects) menuOpen = true }
 
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    val widthClass = WidthClass.of(maxWidth)
     Column(Modifier.fillMaxSize().background(c.bar).windowInsetsPadding(WindowInsets.statusBars)) {
         if (showFiles) {
-            TopBar(title = current?.name ?: "Exam PDF Search", onMenu = null) {
+            TopBar(title = current?.name ?: "Cramdex", onMenu = null) {
                 AppButton("Back to search", { showFiles = false }, c.barText, fill = c.barSoft, minHeight = 46.dp, horizontalPadding = 18.dp, style = AppText.body)
             }
             FilesScreen(
@@ -135,7 +149,7 @@ fun MainScreen(vm: MainViewModel, platform: PlatformUi) {
                 onAttachTex = { texTarget = it; pickTex() },
                 onRemoveTex = vm::removeTex,
                 onRenamePdf = { dialog = ProjectDialog.RenamePdf(it) },
-                onOpenPdf = { vm.openPdf(it.id); showFiles = false },
+                onOpenPdf = { vm.openPdf(it.id); showFiles = false; showViewer = true },
                 onEditLabels = { vm.clearLabelMessage(); showLabels = true },
                 onPdfLabel = vm::setPdfLabel, onFolderLabel = vm::setFolderLabel, onRemovePdf = vm::removePdf,
                 modifier = Modifier.weight(1f).windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars)),
@@ -143,7 +157,7 @@ fun MainScreen(vm: MainViewModel, platform: PlatformUi) {
             return@Column
         }
         if (showSettings) {
-            TopBar(title = current?.name ?: "Exam PDF Search", onMenu = null) {
+            TopBar(title = current?.name ?: "Cramdex", onMenu = null) {
                 AppButton("Back to search", { showSettings = false }, c.barText, fill = c.barSoft, minHeight = 46.dp, horizontalPadding = 18.dp, style = AppText.body)
             }
             SettingsScreen(
@@ -158,16 +172,22 @@ fun MainScreen(vm: MainViewModel, platform: PlatformUi) {
                 answerModelState = answerModelState, pictures = pictureProgress, onDownloadAnswerModel = vm::downloadAnswerModel,
                 onPauseAnswerDownload = vm::pauseAnswerModelDownload, onDeleteAnswerModel = vm::deleteAnswerModel,
                 gpuOff = gpuOff, onTryGpu = vm::tryGpuAgain,
+                oneColumn = widthClass == WidthClass.NARROW,
                 modifier = Modifier.weight(1f).windowInsetsPadding(WindowInsets.navigationBars),
             )
             return@Column
         }
-        TopBar(title = current?.name ?: "Exam PDF Search", onMenu = { menuOpen = !menuOpen })
-        Row(
+        // In a narrow window the results and the open PDF take turns (desktop step 5).
+        val onePane = widthClass == WidthClass.NARROW
+        val viewerShown = onePane && showViewer && tabs.isNotEmpty()
+        TopBar(title = current?.name ?: "Cramdex", onMenu = { menuOpen = !menuOpen }) {
+            if (viewerShown) AppButton("Back to results", { showViewer = false }, c.barText, fill = c.barSoft, minHeight = 46.dp, horizontalPadding = 18.dp, style = AppText.body)
+        }
+        Box(
             Modifier.weight(1f).fillMaxSize().background(c.bg)
                 .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars)),
         ) {
-            AnimatedVisibility(menuOpen, enter = expandHorizontally(), exit = shrinkHorizontally()) {
+            val menu: @Composable (Modifier) -> Unit = { m ->
                 MenuPanel(
                     projects = projects.orEmpty(),
                     currentProjectId = current?.id,
@@ -177,43 +197,64 @@ fun MainScreen(vm: MainViewModel, platform: PlatformUi) {
                     onNewProject = { dialog = ProjectDialog.New },
                     onRenameProject = { dialog = ProjectDialog.Rename(it) },
                     onDeleteProject = { dialog = ProjectDialog.Delete(it) },
-                    onOpenPdf = { vm.openPdf(it.id); menuOpen = false },
+                    onOpenPdf = { vm.openPdf(it.id); menuOpen = false; showViewer = true },
                     onAddOrLabel = { menuOpen = false; showFiles = true },
                     onSettings = { menuOpen = false; showSettings = true },
-                    onOpenBookmark = { vm.openBookmark(it); menuOpen = false },
+                    onOpenBookmark = { vm.openBookmark(it); menuOpen = false; showViewer = true },
                     onRemoveBookmark = { vm.removeBookmark(it.id) },
+                    modifier = m,
                 )
             }
-            SearchColumn(
-                labels = labels, state = searchState, query = query, engine = engine, onSearch = vm::submitSearch, filter = filter, readingNote = readingNote,
-                selected = hitNav.current,
-                onQuery = vm::setQuery, onFilter = vm::setFilter, onOpen = vm::openResult,
-                answer = answer, onStopAnswer = vm::stopAnswer, onOpenSource = vm::openSource,
-                online = online,
-                synonymOffer = synonymOffer,
-                onCreateSynonyms = { vm.startSynonymSuggestions(); showSynonyms = true },
-                onDismissSynonymOffer = vm::dismissSynonymOffer,
-                onWikipedia = {
-                    WikipediaLink.url(query)?.let { url ->
-                        quietly { platform.openUrl(url) }
-                    }
-                },
-            )
-            ViewerPane(
-                tabs = tabs,
-                openSession = vm::openSession,
-                onSelectTab = vm::selectTab,
-                onCloseTab = vm::closeTab,
-                onSaveView = vm::saveView,
-                message = if (current == null) "Create a project in the menu to start." else "Tap a search result, or choose a PDF in the menu, to open it here.",
-                jump = jump, onJumpDone = vm::consumeJump,
-                highlightKey = searchState.match, highlights = vm::highlights,
-                hits = hitNav, onPreviousHit = vm::previousHit, onNextHit = vm::nextHit,
-                bookmarkedPages = bookmarks.groupBy({ it.pdfId }, { it.page }).mapValues { it.value.toSet() },
-                onToggleBookmark = vm::toggleBookmark,
-                modifier = Modifier.weight(1f),
-            )
+            // On the tablet and in a wide window the menu pushes the content; in a smaller window it lies over it.
+            val menuOver = widthClass != WidthClass.WIDE
+            Row(Modifier.fillMaxSize()) {
+                if (!menuOver) {
+                    AnimatedVisibility(menuOpen, enter = expandHorizontally(), exit = shrinkHorizontally()) { menu(Modifier) }
+                }
+                if (!viewerShown) SearchColumn(
+                    labels = labels, state = searchState, query = query, engine = engine, onSearch = vm::submitSearch, filter = filter, readingNote = readingNote,
+                    selected = hitNav.current,
+                    onQuery = vm::setQuery, onFilter = vm::setFilter, onOpen = { vm.openResult(it); showViewer = true },
+                    answer = answer, onStopAnswer = vm::stopAnswer, onOpenSource = { vm.openSource(it); showViewer = true },
+                    online = online,
+                    synonymOffer = synonymOffer,
+                    onCreateSynonyms = { vm.startSynonymSuggestions(); showSynonyms = true },
+                    onDismissSynonymOffer = vm::dismissSynonymOffer,
+                    onWikipedia = {
+                        WikipediaLink.url(query)?.let { url ->
+                            quietly { platform.openUrl(url) }
+                        }
+                    },
+                    width = when (widthClass) { WidthClass.WIDE -> 388.dp; WidthClass.MEDIUM -> 340.dp; WidthClass.NARROW -> null },
+                )
+                if (!onePane || viewerShown) ViewerPane(
+                    tabs = tabs,
+                    openSession = vm::openSession,
+                    onSelectTab = vm::selectTab,
+                    onCloseTab = vm::closeTab,
+                    onSaveView = vm::saveView,
+                    message = if (current == null) "Create a project in the menu to start." else "${DeviceWords.tap} a search result, or choose a PDF in the menu, to open it here.",
+                    jump = jump, onJumpDone = vm::consumeJump,
+                    highlightKey = searchState.match, highlights = vm::highlights,
+                    hits = hitNav, onPreviousHit = vm::previousHit, onNextHit = vm::nextHit,
+                    bookmarkedPages = bookmarks.groupBy({ it.pdfId }, { it.page }).mapValues { it.value.toSet() },
+                    onToggleBookmark = vm::toggleBookmark,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            if (menuOver) {
+                // A click beside the menu closes it.
+                if (menuOpen) Box(
+                    Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.25f))
+                        .clickable(interactionSource = null, indication = null, onClickLabel = "Close the menu") { menuOpen = false },
+                )
+                // Not the Column version: the menu slides in over the content of this Box.
+                androidx.compose.animation.AnimatedVisibility(visible = menuOpen, enter = slideInHorizontally { -it }, exit = slideOutHorizontally { -it }) {
+                    menu(Modifier.shadow(8.dp))
+                }
+            }
         }
+    }
     }
 
     if (showSynonyms) {

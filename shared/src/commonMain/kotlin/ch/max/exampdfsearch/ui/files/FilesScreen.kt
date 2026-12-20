@@ -3,7 +3,12 @@ package ch.max.exampdfsearch.ui.files
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
@@ -35,10 +40,12 @@ import ch.max.exampdfsearch.ui.main.FilePdfUi
 import ch.max.exampdfsearch.ui.main.FilesState
 import ch.max.exampdfsearch.ui.main.FolderUi
 import ch.max.exampdfsearch.ui.main.LabelUi
+import ch.max.exampdfsearch.ui.main.WidthClass
 import ch.max.exampdfsearch.ui.theme.AppText
 import ch.max.exampdfsearch.ui.theme.Theme
 
 /** "Add or label PDFs" (screenshot 6): folders on the left, the PDFs of the chosen folder on the right. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FilesScreen(
     state: FilesState,
@@ -61,39 +68,77 @@ fun FilesScreen(
 ) {
     val c = Theme.colors
     val folder = state.folders.find { it.id == selectedFolderId }
-    Row(modifier.fillMaxSize().background(c.panel)) {
-        Column(Modifier.width(290.dp).fillMaxHeight()) {
-            FolderList(state.folders, selectedFolderId, onSelectFolder, Modifier.weight(1f).fillMaxWidth())
-            Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
-            AppButton(
-                "Edit labels", onEditLabels, c.accent, Modifier.fillMaxWidth().padding(12.dp),
-                border = c.accent, minHeight = 46.dp, style = AppText.body,
-            )
+    BoxWithConstraints(modifier.fillMaxSize().background(c.panel)) {
+        val width = WidthClass.of(maxWidth)
+        val narrow = width == WidthClass.NARROW
+        val compact = width != WidthClass.WIDE
+        val folders: @Composable (Modifier) -> Unit = { m ->
+            Column(m) {
+                FolderList(state.folders, selectedFolderId, onSelectFolder, Modifier.weight(1f, fill = !narrow).fillMaxWidth())
+                Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
+                AppButton(
+                    "Edit labels", onEditLabels, c.accent, Modifier.fillMaxWidth().padding(12.dp),
+                    border = c.accent, minHeight = 46.dp, style = AppText.body,
+                )
+            }
         }
-        Box(Modifier.width(1.dp).fillMaxHeight().background(c.line))
-        Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 28.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column(Modifier.weight(1f)) {
+        val pdfPart: @Composable (Modifier) -> Unit = { m ->
+            Column(m.padding(horizontal = if (narrow) 16.dp else 28.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                val addButtons: @Composable () -> Unit = {
+                    AppButton("Add folder", onAddFolder, c.onAccent, fill = c.accent, border = c.accent, horizontalPadding = 18.dp, style = AppText.body)
+                    AppButton("Add files", onAddFiles, c.text, border = c.accent, horizontalPadding = 18.dp, style = AppText.body)
+                    AppButton("Add ZIP", onAddZip, c.text, border = c.accent, horizontalPadding = 18.dp, style = AppText.body)
+                }
+                val readyText: @Composable () -> Unit = {
                     Text("${state.readyCount} of ${state.totalCount} PDFs are ready to search", style = AppText.body, color = c.soft)
                     if (message != null) Text(message, style = AppText.small, color = c.text)
                 }
-                AppButton("Add folder", onAddFolder, c.onAccent, fill = c.accent, border = c.accent, horizontalPadding = 18.dp, style = AppText.body)
-                AppButton("Add files", onAddFiles, c.text, border = c.accent, horizontalPadding = 18.dp, style = AppText.body)
-                AppButton("Add ZIP", onAddZip, c.text, border = c.accent, horizontalPadding = 18.dp, style = AppText.body)
-            }
-            if (folder == null) {
-                Text("Choose \"Add folder\" or \"Add files\" to bring PDFs into this project.", style = AppText.body, color = c.soft)
-            } else {
-                FolderLabelBar(folder, labels, onFolderLabel)
-                val rows = state.pdfs.filter { it.folderId == folder.id }
-                TableHeader()
-                LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
-                    items(rows, key = { it.id }) { pdf -> PdfRow(pdf, labels, onRenamePdf, onOpenPdf, onPdfLabel, onRemovePdf, onAttachTex, onRemoveTex) }
+                if (compact) {
+                    // Smaller window: the buttons go below the text and wrap.
+                    readyText()
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { addButtons() }
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(Modifier.weight(1f)) { readyText() }
+                        addButtons()
+                    }
                 }
+                if (folder == null) {
+                    Text("Choose \"Add folder\" or \"Add files\" to bring PDFs into this project.", style = AppText.body, color = c.soft)
+                } else {
+                    FolderLabelBar(folder, labels, onFolderLabel)
+                    val rows = state.pdfs.filter { it.folderId == folder.id }
+                    // The table needs about 640 dp; in a smaller window it scrolls sideways.
+                    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                        val tableWidth = if (maxWidth < TableMinWidth) TableMinWidth else maxWidth
+                        Column(Modifier.fillMaxHeight().horizontalScroll(rememberScrollState()).width(tableWidth)) {
+                            TableHeader()
+                            LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+                                items(rows, key = { it.id }) { pdf -> PdfRow(pdf, labels, onRenamePdf, onOpenPdf, onPdfLabel, onRemovePdf, onAttachTex, onRemoveTex) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (narrow) {
+            // Narrow window: the folders above the PDFs.
+            Column(Modifier.fillMaxSize()) {
+                folders(Modifier.fillMaxWidth().heightIn(max = 220.dp))
+                Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
+                pdfPart(Modifier.weight(1f).fillMaxWidth())
+            }
+        } else {
+            Row(Modifier.fillMaxSize()) {
+                folders(Modifier.width(if (compact) 220.dp else 290.dp).fillMaxHeight())
+                Box(Modifier.width(1.dp).fillMaxHeight().background(c.line))
+                pdfPart(Modifier.weight(1f).fillMaxHeight())
             }
         }
     }
 }
+
+private val TableMinWidth = 640.dp
 
 @Composable
 private fun FolderList(folders: List<FolderUi>, selectedId: Long?, onSelect: (Long) -> Unit, modifier: Modifier) {
