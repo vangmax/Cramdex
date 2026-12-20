@@ -46,10 +46,19 @@ jobs:
         with: { distribution: temurin, java-version: "25" }
       - uses: gradle/actions/setup-gradle@v5
       - name: Release key from the secrets
-        env: { KEYSTORE_BASE64: "${{ secrets.CRAMDEX_KEYSTORE_BASE64 }}" }
+        env:
+          KEYSTORE_BASE64: ${{ secrets.CRAMDEX_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.CRAMDEX_KEYSTORE_PASSWORD }}
+        # Errors are written as annotations (shown on the run page without the log); the secrets themselves never are.
         run: |
-          [ -n "$KEYSTORE_BASE64" ] || { echo "The secret CRAMDEX_KEYSTORE_BASE64 is missing."; exit 1; }
-          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/cramdex-release.jks"
+          [ -n "$KEYSTORE_BASE64" ] || { echo "::error::The secret CRAMDEX_KEYSTORE_BASE64 is missing or empty."; exit 1; }
+          [ -n "$KEYSTORE_PASSWORD" ] || { echo "::error::The secret CRAMDEX_KEYSTORE_PASSWORD is missing or empty."; exit 1; }
+          clean=$(printf '%s' "$KEYSTORE_BASE64" | tr -d ' \r\n\t')
+          printf '%s' "$clean" | base64 -d > "$RUNNER_TEMP/cramdex-release.jks" 2>/dev/null \
+            || { echo "::error::CRAMDEX_KEYSTORE_BASE64 is not valid base64 (${#clean} characters after removing spaces; expected 5648)."; exit 1; }
+          keytool -list -keystore "$RUNNER_TEMP/cramdex-release.jks" -storetype PKCS12 -storepass "$KEYSTORE_PASSWORD" -alias cramdex > /dev/null 2>&1 \
+            || { echo "::error::The keystore does not open with CRAMDEX_KEYSTORE_PASSWORD and alias cramdex (keystore $(wc -c < "$RUNNER_TEMP/cramdex-release.jks") bytes, expected 4234; password ${#KEYSTORE_PASSWORD} characters, expected 32)."; exit 1; }
+          echo "Release key read."
       - name: Build the signed APK
         env:
           CRAMDEX_KEYSTORE: ${{ runner.temp }}/cramdex-release.jks
