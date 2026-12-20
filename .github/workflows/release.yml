@@ -1,6 +1,6 @@
 # Builds Cramdex for every system and makes the GitHub releases (docs/development.md, "Releases").
 #
-# - Push a tag v<appVersion> (for example v1.0.0): builds everything, then
+# - Push a tag v<appVersion> (for example v1.0): builds everything, then
 #   * release "Cramdex <version>": Android APK, Windows .msi, Linux .deb and AppImage
 #   * pre-release "Cramdex <version> for macOS (not tested)": the .dmg, tag v<version>-macos
 # - Push to main, or run by hand (Actions -> Release -> Run workflow): builds and tests everything and keeps the files

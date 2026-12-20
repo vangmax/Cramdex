@@ -109,7 +109,8 @@ compose.desktop {
             // The AppImage is made from createDistributable by the release workflow (appimagetool).
             targetFormats(TargetFormat.Msi, TargetFormat.Deb, TargetFormat.Dmg)
             packageName = "Cramdex"
-            packageVersion = providers.gradleProperty("appVersion").get() // gradle.properties, shared with Android
+            // appVersion from gradle.properties, shared with Android. MSI needs MAJOR.MINOR.BUILD, so 1.0 becomes 1.0.0.
+            packageVersion = providers.gradleProperty("appVersion").get().split(".").let { (it + listOf("0", "0")).take(3) }.joinToString(".")
             description = "Search your own lecture PDFs during an exam, offline."
             vendor = "Cramdex"
             copyright = "Copyright (c) 2026 Max Vangsted. MIT License."

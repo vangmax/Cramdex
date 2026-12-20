@@ -7,8 +7,9 @@
 - A tablet with USB debugging on. With more than one device connected, choose it with `adb -s <serial>` or
   `export ANDROID_SERIAL=<serial>`.
 - Only `arm64-v8a` is built (`app/build.gradle.kts`), because the target device is an arm64 tablet.
-- **Version number:** `appVersion` in `gradle.properties` is the one version of Cramdex. The Android app takes its
-  `versionName` from it and `versionCode` = major × 10000 + minor × 100 + patch; the desktop packages use it as is.
+- **Version number:** `appVersion` in `gradle.properties` (for example `1.0` or `1.0.1`) is the one version of Cramdex.
+  The Android app takes its `versionName` from it and `versionCode` = major × 10000 + minor × 100 + patch (a missing
+  patch is 0); the release tag is `v<appVersion>`. Inside the desktop packages it has three numbers (`1.0` → `1.0.0`), because MSI needs them.
 
 ## Everyday commands
 

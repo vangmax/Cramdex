@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased (on the way to 1.0)
+## 1.0 (2026-12-20)
+
+First release: Android, Windows and Linux; macOS as a pre-release (not tested).
 
 ### Step 7: packages and releases
 - GitHub Actions on github.com (`.github/workflows/release.yml`) tests and builds the signed Android APK, the Windows
@@ -14,8 +16,8 @@
   file, so the icon also shows for the installed app.
 
 ### Clean-up before 1.0
-- One version number for Android and the desktop: `appVersion=1.0.0` in `gradle.properties` (Android `versionCode`
-  10000, so it installs over the old 0.1 and keeps the data).
+- One version number for Android and the desktop: `appVersion` in `gradle.properties`, now `1.0` (Android
+  `versionCode` 10000, so it installs over the old 0.1 and keeps the data).
 - The step 1 check program `tools/desktop-spike` is removed; the desktop app replaced it (code in commit `f3673cf`).
 - Compiler warnings fixed: unused `runCatching` results (now `quietly`), the old `java.net.URL` constructors in the
   model download, expect/actual classes allowed by a compiler flag, and the deprecated Compose Gradle shortcuts
