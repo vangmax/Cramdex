@@ -139,6 +139,10 @@ Do not write real PDF names, people's names or a personal email into the reposit
 - Do not send the Back or Search key over adb while the app is open: it opens the browser.
 - Errors in clean-up steps (closing files, models, rollbacks) are ignored with `quietly { }`.
 
+**Social preview** (the picture GitHub shows when the link is shared): `python3 tools/icon/make_social_preview.py`
+makes `branding/social-preview.png` (1280 × 640) from the icon; upload it on github.com under Settings → General →
+Social preview. Make it again after changing the icon.
+
 ## Releases
 
 The repository is public on github.com (`origin`, github.com/vangmax/Cramdex), and GitHub Actions there builds all
