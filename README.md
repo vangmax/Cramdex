@@ -1,4 +1,13 @@
-# Cramdex
+<p align="center"><img src="desktopApp/icons/cramdex.png" width="112" alt="Cramdex icon"></p>
+
+<h1 align="center">Cramdex</h1>
+
+<p align="center">
+  <a href="https://github.com/vangmax/Cramdex/releases/latest"><img src="https://img.shields.io/github/v/release/vangmax/Cramdex?label=release" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/platforms-Android%20%C2%B7%20Windows%20%C2%B7%20Linux-1D2B3A" alt="Android, Windows, Linux">
+  <img src="https://img.shields.io/badge/works-offline-FFD84D" alt="Works offline">
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/vangmax/Cramdex" alt="MIT license"></a>
+</p>
 
 > **All code in this repository was generated with Claude (Anthropic).**
 > None of it was written by me. I wrote the requirements, tested the app on my tablet and decided what to keep.
@@ -7,9 +16,19 @@ Cramdex searches your own lecture PDFs during an exam, with no internet needed. 
 Windows and Linux PCs (a macOS version is an untested pre-release). Type a term, see the matching pages within
 seconds, and open the right page with one tap or click.
 
-![Search and viewer](ui/screenshots/1-search.png)
+![Search with synonyms: the hit is marked in the list and on the page](docs/images/1-search.png)
 
-*(Design drawing. The real app uses the same layout.)*
+## Download
+
+| System | File | |
+|---|---|---|
+| Android 13+ tablet (arm64) | [`Cramdex-…-android.apk`](https://github.com/vangmax/Cramdex/releases/latest) | allow installing from this source when asked |
+| Windows 10/11 | [`Cramdex-…-windows-x64.msi`](https://github.com/vangmax/Cramdex/releases/latest) | no administrator rights needed |
+| Ubuntu, Debian, Mint | [`Cramdex-…-linux-amd64.deb`](https://github.com/vangmax/Cramdex/releases/latest) | `sudo apt install ./Cramdex-…deb` |
+| Other Linux | [`Cramdex-…-linux-x86_64.AppImage`](https://github.com/vangmax/Cramdex/releases/latest) | `chmod +x`, then run it |
+| macOS (Apple silicon) | [pre-release, not tested](https://github.com/vangmax/Cramdex/releases/tag/v1.0-macos) | |
+
+The release notes explain the warnings that Windows and macOS show for unsigned apps.
 
 ## What it does
 
@@ -29,6 +48,20 @@ seconds, and open the right page with one tap or click.
 - **Offline:** search, import and viewing all work in flight mode. There are no accounts, no analytics and no cloud services.
 
 Engines 3 and 4 need two models that you download once in Settings (about 165 MB and 2.5 GB). Engines 1 and 2 need no download.
+
+## Pictures
+
+The pictures come from the real app on a made-up demo course ([tools/demo-pdfs](tools/demo-pdfs/)).
+
+| | |
+|---|---|
+| ![Written answer with page references](docs/images/2-answer.png) | ![Dark mode](docs/images/4-dark.png) |
+| **Engine 4:** a short written answer with page references, then the pages. | **Dark mode**, here with engine 2 (passage search). |
+| ![Add or label PDFs](docs/images/3-files.png) | ![Settings](docs/images/6-settings.png) |
+| **Add or label PDFs:** folders get their label automatically. | **Settings:** search engine per project, models, label order. |
+
+<p align="center"><img src="docs/images/5-narrow.png" width="300" alt="Narrow window"><br>
+<em>A narrow window shows one pane at a time.</em></p>
 
 ## Requirements
 
@@ -83,6 +116,8 @@ The install packages are built by GitHub Actions (`.github/workflows/release.yml
 - [docs/measurements/](docs/measurements/): speed and quality measurements on the Tab S9 and a Linux PC
 - [CHANGELOG.md](CHANGELOG.md): what changed in each version
 - `ui/`: the design drawings (screenshots and HTML) the screens were built from
+- `CLAUDE.md` and `docs/history/`: the instructions and the first prompt Claude Code worked with; kept to show how
+  the app was made
 
 ## License
 

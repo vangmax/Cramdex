@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- README with real pictures of the app (made from a made-up demo course, `tools/demo-pdfs`, by `ReadmeShotsCheck`),
+  a download table and badges. Social preview picture for GitHub (`branding/social-preview.png`).
+
 ## 1.0 (2026-12-20)
 
 First release: Android, Windows and Linux; macOS as a pre-release (not tested).

@@ -19,3 +19,6 @@ app/src/androidTest/assets/private_pdf_names.json
 
 # Kotlin compiler sessions
 .kotlin/
+
+# Demo PDFs for the README pictures (made by tools/demo-pdfs/make_demo_pdfs.sh)
+tools/demo-pdfs/out/

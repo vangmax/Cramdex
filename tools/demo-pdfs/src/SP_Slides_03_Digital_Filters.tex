@@ -1,0 +1,34 @@
+\documentclass[aspectratio=169]{beamer}
+\input{slides-preamble}
+\title{03 Digital Filters}
+\begin{document}
+\frame{\titlepage}
+\begin{frame}{FIR and IIR filters}
+\[ y[n] = \sum_{k=0}^{M} b_k\, x[n-k] - \sum_{k=1}^{N} a_k\, y[n-k] \]
+\begin{itemize}
+\item FIR: all $a_k = 0$. Always stable, can have exactly linear phase.
+\item IIR: feedback, fewer coefficients for a sharp edge, phase is not linear.
+\end{itemize}
+\end{frame}
+\begin{frame}{The z-transform}
+\[ H(z) = \frac{\sum_{k=0}^{M} b_k z^{-k}}{1 + \sum_{k=1}^{N} a_k z^{-k}} \]
+\begin{itemize}
+\item A causal filter is stable if all poles lie inside the unit circle.
+\item The frequency response is $H(z)$ on the unit circle, $z = e^{j\omega}$.
+\end{itemize}
+\end{frame}
+\begin{frame}{Designing an FIR low-pass}
+\begin{itemize}
+\item Window method: ideal sinc response, cut to $M+1$ taps, multiplied by a window.
+\item Longer filters give a narrower transition band.
+\item A low-pass before downsampling is the digital anti-aliasing filter.
+\end{itemize}
+\end{frame}
+\begin{frame}{Moving average and CIC filters}
+\begin{itemize}
+\item Moving average of length $L$: $H(z) = \frac{1}{L}\frac{1 - z^{-L}}{1 - z^{-1}}$.
+\item A CIC filter cascades integrators and combs; it needs no multiplications.
+\item Used for large rate changes, for example in sigma-delta converters.
+\end{itemize}
+\end{frame}
+\end{document}

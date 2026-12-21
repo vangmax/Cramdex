@@ -1,0 +1,47 @@
+\documentclass[11pt,a4paper]{article}
+% Made-up demo script for the Cramdex README pictures. Not real course material.
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,geometry}
+\geometry{margin=2.5cm}
+\title{Signal Processing --- Lecture Script\\\large Demo course (made-up example)}
+\date{}
+\begin{document}
+\maketitle
+\section{Sampling}
+A continuous-time signal $x(t)$ is turned into a sequence $x[n] = x(nT_s)$ by sampling with the period $T_s$.
+The sampling theorem states that a band-limited signal can be rebuilt without error when $f_s > 2 f_{\max}$.
+In practice, an analog low-pass filter in front of the converter, the anti-aliasing filter, makes sure that no
+frequency above $f_s/2$ reaches the sampler.
+
+\subsection{Aliasing}
+If the condition is broken, frequencies above $f_s/2$ fold back into the band from $0$ to $f_s/2$. This effect is
+also called foldover, because the spectrum is mirrored at $f_s/2$. A tone at $f$ appears at $|f - k f_s|$. Once
+the samples are taken, aliasing cannot be removed; the only remedy is to filter before sampling or to sample faster.
+
+\subsection{Reconstruction}
+The ideal reconstruction filter is a low-pass with cut-off $f_s/2$. Its impulse response is the sinc function,
+so each sample contributes a shifted sinc pulse:
+\[ x(t) = \sum_{n} x[n]\, \mathrm{sinc}\!\left(\frac{t - nT_s}{T_s}\right). \]
+Real converters use a zero-order hold followed by a smoothing filter.
+
+\section{Frequency analysis}
+The discrete Fourier transform of a block of $N$ samples is
+\[ X[k] = \sum_{n=0}^{N-1} x[n]\, e^{-j2\pi kn/N}. \]
+Its bins are spaced by $f_s/N$. The fast Fourier transform computes it in $N\log_2 N$ steps. Because a measured
+block is finite, its spectrum shows leakage; a window function trades side-lobe height for main-lobe width.
+
+\section{Digital filters}
+A linear time-invariant filter is described by its difference equation or by its transfer function $H(z)$. Finite
+impulse response (FIR) filters are always stable and can have linear phase, which keeps the shape of pulses. Infinite
+impulse response (IIR) filters reach a sharp edge with fewer coefficients but can become unstable if a pole moves
+outside the unit circle, for example through rounding of the coefficients.
+
+\subsection{Multirate processing}
+Downsampling by $M$ keeps every $M$-th sample. To avoid aliasing, a digital low-pass with cut-off $\pi/M$ comes first.
+Upsampling by $L$ inserts $L-1$ zeros between samples and is followed by an interpolation filter.
+
+\section{Multicarrier transmission}
+Orthogonal frequency-division multiplexing (OFDM) sends data on many subcarriers at once. A cyclic prefix longer than
+the channel impulse response turns the channel into one complex gain per subcarrier, so the receiver needs only a
+one-tap equalizer. The price is a high peak-to-average power ratio and some lost time for the prefix.
+\end{document}

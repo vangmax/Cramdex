@@ -1,0 +1,28 @@
+\documentclass[aspectratio=169]{beamer}
+\input{slides-preamble}
+\title{04 OFDM}
+\begin{document}
+\frame{\titlepage}
+\begin{frame}{Orthogonal frequency-division multiplexing}
+\begin{itemize}
+\item Many narrow subcarriers instead of one wide carrier.
+\item Subcarrier spacing $\Delta f = 1/T$: the subcarriers are orthogonal over one symbol.
+\item Built with an inverse FFT in the transmitter and an FFT in the receiver.
+\end{itemize}
+\end{frame}
+\begin{frame}{The cyclic prefix}
+\begin{itemize}
+\item The last $N_{cp}$ samples of each symbol are copied to its start.
+\item If the channel is shorter than the prefix, there is no inter-symbol interference.
+\item The channel then acts on each subcarrier as one complex factor: one-tap equalizer.
+\end{itemize}
+\end{frame}
+\begin{frame}{Peak-to-average power ratio (PAPR)}
+\[ \text{PAPR} = \frac{\max |x[n]|^2}{\mathbb{E}\{|x[n]|^2\}} \]
+\begin{itemize}
+\item The sum of many subcarriers has high peaks.
+\item High PAPR needs a linear and therefore less efficient power amplifier.
+\item Counter measures: clipping, tone reservation, SC-FDMA in the uplink.
+\end{itemize}
+\end{frame}
+\end{document}

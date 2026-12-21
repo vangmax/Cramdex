@@ -1,0 +1,50 @@
+\documentclass[aspectratio=169]{beamer}
+\input{slides-preamble}
+\title{01 Sampling and Aliasing}
+\begin{document}
+\frame{\titlepage}
+\begin{frame}{From continuous to discrete time}
+\begin{itemize}
+\item A sampler takes the value of $x(t)$ every $T_s$ seconds: $x[n] = x(nT_s)$.
+\item The sampling rate is $f_s = 1/T_s$ samples per second.
+\item Question of this lecture: when can $x(t)$ be rebuilt from $x[n]$ without error?
+\end{itemize}
+\end{frame}
+\begin{frame}{The sampling theorem}
+A signal with no frequencies above $f_{\max}$ can be rebuilt exactly from its samples if
+\[ f_s > 2 f_{\max}. \]
+\begin{itemize}
+\item $f_s/2$ is called the Nyquist frequency.
+\item Rebuilding uses an ideal low-pass filter with cut-off $f_s/2$ (sinc interpolation).
+\end{itemize}
+\end{frame}
+\begin{frame}{What happens when we sample too slowly?}
+\textbf{Aliasing}: a frequency above $f_s/2$ appears as a lower frequency.
+\[ f_{\text{alias}} = \left| f - k f_s \right| ,\quad k \text{ chosen so that } f_{\text{alias}} \le f_s/2 \]
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[width=11cm,height=4.2cm,axis lines=middle,xmin=0,xmax=1,ymin=-1.2,ymax=1.2,ticks=none]
+\addplot[gray,thick,samples=300,domain=0:1]{sin(deg(2*pi*9*x))};
+\addplot[orange,very thick,samples=300,domain=0:1]{sin(deg(2*pi*1*x))};
+\addplot[only marks,mark=*,mark size=2.5pt,orange,samples=9,domain=0:1]{sin(deg(2*pi*9*x))};
+\end{axis}
+\end{tikzpicture}
+\end{center}
+Grey: a 9\,Hz sine. Orange: what samples at $f_s = 8$\,Hz show, a 1\,Hz sine.
+\end{frame}
+\begin{frame}{Avoiding aliasing}
+\begin{itemize}
+\item Put an \textbf{anti-aliasing filter} (analog low-pass) before the converter.
+\item Its cut-off lies below $f_s/2$; real filters need a guard band.
+\item Or sample faster: oversampling relaxes the filter.
+\end{itemize}
+Aliasing is also called \emph{foldover}, because the spectrum is mirrored at $f_s/2$.
+\end{frame}
+\begin{frame}{Quantization}
+\begin{itemize}
+\item A $B$-bit converter has $2^B$ levels with step $\Delta$.
+\item Quantization noise power: $\sigma_q^2 = \Delta^2/12$.
+\item Signal-to-quantization-noise ratio of a full-scale sine: $\text{SQNR} \approx 6.02\,B + 1.76$ dB.
+\end{itemize}
+\end{frame}
+\end{document}

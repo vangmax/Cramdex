@@ -143,6 +143,21 @@ Do not write real PDF names, people's names or a personal email into the reposit
 makes `branding/social-preview.png` (1280 × 640) from the icon; upload it on github.com under Settings → General →
 Social preview. Make it again after changing the icon.
 
+## README pictures
+
+The pictures in `docs/images/` come from the real desktop app on a made-up demo course, never from the owner's PDFs.
+
+```bash
+tools/demo-pdfs/make_demo_pdfs.sh        # the demo course (LaTeX sources in tools/demo-pdfs/src) into tools/demo-pdfs/out/
+H=/tmp/cramdex-demo; mkdir -p $H && ln -s ~/.local/share/Cramdex/models $H/models   # models only linked
+CRAMDEX_TEST_PDFS=$PWD/tools/demo-pdfs/out CRAMDEX_CHECK_HOME=$H ./gradlew :desktopApp:test --tests '*RealImportCheck*' --rerun
+CRAMDEX_PREPARE_HOME=$H ./gradlew :desktopApp:test --tests '*PrepareCheck*' --rerun
+CRAMDEX_README_HOME=$H CRAMDEX_SHOTS=docs/images ./gradlew :desktopApp:test --tests '*ReadmeShotsCheck*' --rerun
+```
+
+Stop the Gradle daemon between the steps (`./gradlew --stop`) so the test JVM gets the new environment. The folder
+`$H` links the real models: never delete it with `rm -r` while the link is in it.
+
 ## Releases
 
 The repository is public on github.com (`origin`, github.com/vangmax/Cramdex), and GitHub Actions there builds all
@@ -182,7 +197,7 @@ app/                 the Android app (src/main, src/test, src/androidTest)
 desktopApp/          the desktop app (Windows, Linux, macOS)
 .github/             the release workflow and the release notes
 docs/                architecture, development, measurements, history (the first prompt)
-tools/               PC scripts: search test list generator, handwriting test, icon generator
+tools/               PC scripts: search test list generator, handwriting test, icon and preview generator, demo PDFs
 branding/            the app icon (one SVG; tools/icon/make_icons.py makes all icon files from it)
 ui/                  design drawings: screenshots and HTML
 third_party/         licences of bundled fonts

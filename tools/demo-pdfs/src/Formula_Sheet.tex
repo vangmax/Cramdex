@@ -1,0 +1,33 @@
+\documentclass[10pt,a4paper]{article}
+% Made-up demo formula sheet for the Cramdex README pictures.
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,geometry}
+\geometry{margin=2cm}
+\pagestyle{empty}
+\begin{document}
+\section*{Formula Sheet --- Signal Processing (demo)}
+\subsection*{Sampling}
+\begin{tabular}{ll}
+Sampling theorem & $f_s > 2 f_{\max}$; if the condition below is broken, aliasing occurs \\
+Alias frequency & $f_{\text{alias}} = |f - k f_s|$ \\
+Quantization noise & $\sigma_q^2 = \Delta^2 / 12$, \quad SQNR $\approx 6.02B + 1.76$ dB
+\end{tabular}
+\subsection*{Transforms}
+\begin{tabular}{ll}
+DTFT & $X(e^{j\omega}) = \sum_n x[n] e^{-j\omega n}$ \\
+DFT & $X[k] = \sum_{n=0}^{N-1} x[n] e^{-j2\pi kn/N}$ \\
+z-transform & $X(z) = \sum_n x[n] z^{-n}$ \\
+Parseval (DFT) & $\sum_n |x[n]|^2 = \frac{1}{N}\sum_k |X[k]|^2$
+\end{tabular}
+\subsection*{Filters}
+\begin{tabular}{ll}
+Difference equation & $y[n] = \sum_k b_k x[n-k] - \sum_k a_k y[n-k]$ \\
+Stability (causal) & all poles $|p_i| < 1$ \\
+Moving average & $H(z) = \frac{1}{L}\frac{1-z^{-L}}{1-z^{-1}}$
+\end{tabular}
+\subsection*{OFDM}
+\begin{tabular}{ll}
+Subcarrier spacing & $\Delta f = 1/T$ \\
+PAPR & $\max|x[n]|^2 / \mathbb{E}\{|x[n]|^2\}$
+\end{tabular}
+\end{document}

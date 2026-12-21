@@ -1,0 +1,34 @@
+\documentclass[aspectratio=169]{beamer}
+\input{slides-preamble}
+\title{02 Fourier Transform}
+\begin{document}
+\frame{\titlepage}
+\begin{frame}{Discrete-time Fourier transform}
+\[ X(e^{j\omega}) = \sum_{n=-\infty}^{\infty} x[n]\, e^{-j\omega n} \]
+\begin{itemize}
+\item Periodic in $\omega$ with period $2\pi$.
+\item Convolution in time becomes multiplication in frequency.
+\end{itemize}
+\end{frame}
+\begin{frame}{Discrete Fourier transform (DFT)}
+\[ X[k] = \sum_{n=0}^{N-1} x[n]\, e^{-j 2\pi k n / N}, \qquad k = 0,\dots,N-1 \]
+\begin{itemize}
+\item Samples of the DTFT at $N$ equally spaced frequencies.
+\item Frequency resolution: $\Delta f = f_s / N$.
+\end{itemize}
+\end{frame}
+\begin{frame}{The fast Fourier transform (FFT)}
+\begin{itemize}
+\item Computes the DFT with $\mathcal{O}(N \log_2 N)$ operations instead of $\mathcal{O}(N^2)$.
+\item Radix-2: split into even and odd samples, repeat.
+\item For $N = 1024$: about 10\,000 instead of 1\,000\,000 multiplications.
+\end{itemize}
+\end{frame}
+\begin{frame}{Windowing and leakage}
+\begin{itemize}
+\item A finite record cuts the signal: its spectrum is smeared (\textbf{spectral leakage}).
+\item Windows (Hann, Hamming, Blackman) lower the side lobes but widen the main lobe.
+\item Zero padding gives more frequency points, not more resolution.
+\end{itemize}
+\end{frame}
+\end{document}
